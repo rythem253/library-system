@@ -9,6 +9,24 @@ const db = require("./db"); // better-sqlite3 connection (synchronous)
 
 const router = express.Router();
 
+const LOAN_PERIODS = {
+    "T-BOOK": 30,
+    "T-ELEC": 14,
+    "T-ART": 7,
+    "T-RES": 7
+};
+
+function formatDate(date) {
+    return date.toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+}
+
+function nextLoanId() {
+    const row = db.prepare(
+        "SELECT MAX(CAST(SUBSTR(LoanID, 3) AS INTEGER)) AS maxNum FROM Loan WHERE LoanID LIKE 'LN%'"
+    ).get();
+    return "LN" + ((row.maxNum || 5000) + 1);
+}
+
 function findUser(cardNumber) {
     return db.prepare("SELECT * FROM Borrower WHERE CardNumber = ?").get(cardNumber);
 }
@@ -169,6 +187,43 @@ router.post("/hold", requireLogin, (req, res) => {
         res.status(500).json({ message: "Server error" });
     }
 });
+
+router.post("/checkout", requireLogin, (req, res) => {
+    try {
+        const { itemId } = req.body;
+
+        if (!itemId) {
+            return res.status(400).json({ message: "Item ID is required." });
+        }
+
+        const item = db.prepare("SELECT ItemTypeID FROM Item WHERE ItemID = ?").get(itemId);
+        if (!item) {
+            return res.status(404).json({ message: "Item not found." });
+        }
+
+        const loanId = nextLoanId();
+        const checkoutDate = new Date();
+        const dueDate = new Date(
+            checkoutDate.getTime() + LOAN_PERIODS[item.ItemTypeID] * 24 * 60 * 60 * 1000
+        );
+
+        db.prepare(`
+            INSERT INTO Loan (LoanID, BorrowerID, ItemID, CheckoutDate, DueDate, Status)
+            VALUES (?, ?, ?, ?, ?, 'Active')
+        `).run(
+            loanId,
+            req.session.borrowerId,
+            itemId,
+            formatDate(checkoutDate),
+            formatDate(dueDate)
+        );
+
+        res.status(201).json({ message: "Hold placed.", itemId, dueDate: formatDate(dueDate) });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Server error" });
+    }
+})
 
 
 module.exports = router;

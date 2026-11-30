@@ -17,26 +17,48 @@ function Checkout() {
     const { state } = useLocation();
     const item = state?.item;
 
+
     const handleCancel = () => {
         navigate('/search');
     };
 
-    const handleCheckout = () => {
-        navigate('/account', { state: { item } });
-    };
+    async function handleCheckout() {
+        try {
+            const response = await fetch("http://localhost:3001/api/checkout", {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ itemId: item.ItemID })
+            });
 
-    if (!item) {
-        return (
-            <div>
-                <BorrowerNavbar />
-                <p>No item selected.</p>
-                <Footer />
-            </div>
-        );
+            const data = await response.json();
+
+            if (response.ok) {
+                navigate("/account");
+            } else {
+                console.log("error");
+            }
+        } catch (err) {
+            console.log(err);
+        }
     }
 
+
+    const LOAN_PERIODS = {
+        "T-BOOK": 30,  // Books
+        "T-ELEC": 14,  // Electronics
+        "T-ART": 7,    // Articles
+        "T-RES": 7     // Research papers
+    };
+
+    function getLoanPeriod(item) {
+        return LOAN_PERIODS[item.ItemTypeID];
+    }
+
+    const loanPeriodDays = getLoanPeriod(item);
     const today = new Date();
-    const dueDate = new Date(today.getTime() + item.LoanPeriodDays * 24 * 60 * 60 * 1000);
+    const dueDate = new Date(today.getTime() + loanPeriodDays * 24 * 60 * 60 * 1000);
+
 
     return (
         <div className={styles["page"]}>
@@ -51,9 +73,9 @@ function Checkout() {
                     <section className={styles["item-details"]}>
                         <p>{item.Title}</p>
                         <p>{item.Author}</p>
-                        <p>Loan Period: {item.LoanPeriodDays} Days</p>
-                        <p>Borrowed: {today.toLocaleDateString()}</p>
-                        <p>Due: {dueDate.toLocaleDateString()}</p>
+                        <p>Loan Period: {loanPeriodDays} Days</p>
+                        <p>Checkout Date: {today.toLocaleDateString()}</p>
+                        <p>Return Date: {dueDate.toLocaleDateString()}</p>
                     </section>
                     <button className={styles["button"]} onClick={handleCheckout}>Checkout</button>
                     <button className={styles["button-cancel"]} onClick={handleCancel}>Cancel</button>
