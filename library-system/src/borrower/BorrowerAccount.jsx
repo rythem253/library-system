@@ -1,27 +1,60 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import BorrowerNavbar from "./components/BorrowerNavbar.jsx";
 import styles from "./BorrowerAccount.module.css";
 import Footer from "./components/Footer.jsx";
-import { borrowers, items, wishlist, loans } from "../data/mockData.js";
+import { useNavigate } from "react-router-dom";
 
 function BorrowerAccount() {
 
-    const hobbit = items.find(i => i.itemId === "I1001");
-    const hobbitLoan = loans.find(l => l.itemId === "I1001" && l.status === "Active");
     const { state } = useLocation();
-    const item = state?.item;
-    const newWishlist = state?.newWishlist;
-    const user = borrowers[0];
+    const [data, setData] = useState(null);
+    const [message, setMessage] = useState("");
+    const [checkout, setCheckout] = useState([]);
+    const [holds, setHolds] = useState([]);
+    const navigate = useNavigate();
 
-    const userWishlist = wishlist.filter(w => w.borrowerId === user.borrowerId);
-    if (newWishlist) userWishlist.push(newWishlist);
+    const fetchHolds = async () => {
+    try {
+        const response = await fetch("http://localhost:3001/api/hold", {
+            method: "GET",
+            credentials: "include",
+        });
 
-    const [holds, setHolds] = useState(state?.newHold ? [state.newHold] : []);
-
-    function handleCancelHold(holdId) {
-        setHolds(holds.filter((h) => h.holdId !== holdId));
+        if (response.ok) {
+            const result = await response.json();
+            setHolds(result);
+        }
+    } catch (err) {
+        console.error(err);
     }
+};
+
+    useEffect(() => {
+        const checkUsername = async () => {
+            try {
+                const response = await fetch("http://localhost:3001/api/account", {
+                    method: "GET",
+                    credentials: "include",
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    setData(result.name);
+                    setCheckout(result.checkout);
+                } else {
+                    setMessage("Could not reach the server.");
+                }
+            } catch (err) {
+                console.error(err);
+                setMessage("Could not reach the server.");
+            }
+        };
+
+        checkUsername();
+        fetchHolds();
+    }, []);
+
 
     return (
         <div>
@@ -30,57 +63,43 @@ function BorrowerAccount() {
             </div>
 
             <section className={styles['user-info']}>
-                <h1 className={styles['text-design']}> Borrower Information</h1>
-                <label className={styles['text-design']}>Name: {user.firstName} {user.lastName}</label>
-                <label className={styles['text-design']}>Email: {user.email}</label>
-                <label className={styles['text-design']}>Phone: {user.phone}</label>
-            </section>
+                <h1 className={styles['text-design']}>Borrower Information</h1>
 
+                <label className={styles['text-design']}>
+                    Name: {data?.FirstName} {data?.LastName}
+                </label>
+
+                <label className={styles['text-design']}>
+                    Email: {data?.Email}
+                </label>
+
+                <label className={styles['text-design']}>
+                    Phone: {data?.Phone}
+                </label>
+
+            </section>
             <section className={styles['user-info']}>
                 <h1 className={styles['text-design']}>Checked Out</h1>
-
-                <div className={styles['flex-direction']}>
-                    <label className={styles['text-design']}>{hobbit.title}</label>
-                    <label className={styles['text-design']}>Due: {hobbitLoan?.dueDate}</label>
-                    <div>
-                        <button className={styles['button']}>Renew</button>
-                        <button className={styles['button']}>Return</button>
-                    </div>
-                </div>
-
-                {item && item.ItemID !== hobbit.itemId && (
-                    <div className={styles['flex-direction']}>
-                        <label className={styles['text-design']}>{item.Title ?? item.title}</label>
+                {checkout.map((b) => (
+                    <div key={b.ItemID}>
                         <label className={styles['text-design']}>
-                            {/* //Fixing why i had 1 day extra */}
-                               Due: {new Date(Date.now() + (item.LoanPeriodDays ?? 7) * 24 * 60 * 60 * 1000).toLocaleDateString('en-CA')}
+                            {b?.Title} By {b?.Author}
                         </label>
-                        <div>
-                            <button className={styles['button']}>Renew</button>
-                            <button className={styles['button']}>Return</button>
-                        </div>
                     </div>
-                )}
+                ))}
             </section>
 
             <section className={styles['user-info']}>
                 <h1 className={styles['text-design']}>Holds</h1>
-                {holds.length === 0 && <label className={styles['text-design']}>None</label>}
-                {holds.map((h) => (
-                    <div key={h.holdId} className={styles['flex-direction']}>
+                {holds.map((a) => (
+                    <div key={a.HoldID}>
                         <label className={styles['text-design']}>
-                            {h.title} - Placed: {h.holdDate} ({h.status})
+                            {a?.Title}
                         </label>
-                        {h.status === "Waiting" && (
-                            <div>
-                                <button className={styles['button']} onClick={() => handleCancelHold(h.holdId)}>
-                                    Cancel Hold
-                                </button>
-                            </div>
-                        )}
                     </div>
                 ))}
             </section>
+
             <section className={styles['user-info']}>
                 <h1 className={styles['text-design']}>Fines</h1>
                 <label className={styles['text-design']}>None</label>
@@ -88,16 +107,9 @@ function BorrowerAccount() {
 
             <section className={styles['user-info']}>
                 <h1 className={styles['text-design']}>Wishlist</h1>
-                {userWishlist.length > 0 ? (
-                    userWishlist.map(w => (
-                        <label key={w.wishlistId} className={styles['text-design']}>
-                            {w.title} ({w.status})
-                        </label>
-                    ))
-                ) : (
-                    <label className={styles['text-design']}>None</label>
-                )}
+                <label className={styles['text-design']}>None</label>
             </section>
+
             <Footer />
         </div>
     );

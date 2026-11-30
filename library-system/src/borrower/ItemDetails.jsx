@@ -3,36 +3,38 @@ import BorrowerNavbar from "./components/BorrowerNavbar.jsx";
 import styles from "./ItemDetails.module.css";
 import Footer from "./components/Footer.jsx";
 
-function getCover(item) {
-    if (String(item.cover_id).startsWith('/')) {
-        return item.cover_id;
-    } else {
-        return `https://covers.openlibrary.org/b/id/${item.cover_id}-M.jpg`;
-    }
-}
-
-
 function ItemDetails() {
     const { state } = useLocation();
     const navigate = useNavigate();
-    const item = state?.item;
+    const item = state?.item; //Got all the item details from search through state
+
+    const isAvailable = item?.Status === "Available";
+
+    async function handleHold() {
+        try {
+            const response = await fetch ("http://localhost:3001/api/hold", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({itemId: item.ItemID})
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            navigate("/account");
+        } else {
+            console.log("placeholder");
+        }
+    } catch(err) {
+        console.log(err)
+    }
+}
 
     function handleCheckout() {
         navigate("/checkout", { state: { item } });
     }
-
-    function handleHold() {
-        navigate("/account", {
-            state: {
-                newHold: {
-                    holdId: `new-${Date.now()}`,
-                    title: item.Title,
-                    holdDate: new Date().toISOString().slice(0, 10),
-                    status: "Waiting",
-                },
-            },
-        });
-    }
+    
     function handleBack() {
         navigate("/search");
     }
@@ -56,39 +58,40 @@ function ItemDetails() {
 
                 <div className={styles["details"]}>
                     <div className={styles["cover"]}>
-                        {item.cover_id && (
-                            <section className={styles['book-cover']}>
-                                <img src={getCover(item)} alt={item.Title} />
-                            </section>
-                        )}
+                        
+                        <section className={styles['book-cover']}>
+                            {item.CoverURL && (
+                                <img src={item.CoverURL} alt={item.Title} />
+                            )}
+                        </section>
                     </div>
 
                     <div className={styles["right"]}>
+                        
                         <div className={styles["info-box"]}>
-                            <p>Book Title: {item.Title}</p>
+                            <p>Title: {item.Title}</p>
                             <p>Author: {item.Author}</p>
-                            <p>Description: {item.Description}
-                            </p>
-                            <p>Publisher: {item.Publisher}</p>
-                            <p>Genre: {item.Genre}</p>
-                            <p>
-                                Availability: {item.AvailableCopies}/{item.TotalCopies} Copies Available
-                            </p>
-                            <p>Loan Period: {item.LoanPeriodDays} Days</p>
-
+                            <p>Description: {item.Description}</p>
+                            
+                            <p>Availability: {isAvailable ? "Available" : "Not available"}</p>
                         </div>
-                        {item.AvailableCopies > 0 ? (
-                            <button className={styles["checkout-btn"]} onClick={handleCheckout}>
-                                Checkout
+
+                
+                        <div className={styles["button-row"]}>
+                            
+                            {isAvailable ? (
+                                <button className={styles["checkout-btn"]} onClick={handleCheckout}>
+                                    Checkout
+                                </button>
+                            ) : (
+                                <button className={styles["checkout-btn"]} onClick={handleHold}>
+                                    Place Hold
+                                </button>
+                            )}
+                            <button className={styles["checkout-btn"]} onClick={handleBack}>
+                                Back
                             </button>
-                        ) : (
-                            <button className={styles["checkout-btn"]} onClick={handleHold}>
-                                Place Hold
-                            </button>
-                        )}
-                        <button className={styles["checkout-btn"]} onClick={handleBack}>
-                            Back
-                        </button>
+                        </div>
                     </div>
                 </div>
             </div>
