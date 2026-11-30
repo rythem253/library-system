@@ -39,6 +39,49 @@
     min-width: 320px;
 }
 
+.book-cover {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background-color: #EFEBE0;
+  border: 2px solid #C9C2B0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.book-cover:empty::before {
+  content: "Cover";
+  font-family: sans-serif;
+  font-size: 1.2rem;
+  color: #8A8472;
+}
+
+.book-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover {
+  width: 220px;
+  flex-shrink: 0;
+}
+
+.button-row {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.checkout-btn {
+  width: auto;
+  height: auto;
+  padding: 10px 24px;
+}
+
 .info-box p {
     margin: 5px 0;
 }

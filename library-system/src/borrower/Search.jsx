@@ -1,49 +1,97 @@
-import { useState } from 'react';
 import BorrowerNavbar from './components/BorrowerNavbar.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import styles from './Search.module.css';
-import SelectButton from './components/SelectButton.jsx';
-import { useNavigate } from 'react-router-dom';
 import Footer from "./components/Footer.jsx";
-
-import Items from './components/items.json';
-
-function getCover(item) {
-    if (String(item.cover_id).startsWith('/')) {
-        return item.cover_id;
-    } else {
-        return `https://covers.openlibrary.org/b/id/${item.cover_id}-M.jpg`;
-    }
-}
-
+import SelectButton from './components/SelectButton.jsx'; // NEW
+import { useNavigate } from 'react-router-dom'; // NEW
+import { useEffect, useState } from 'react';
 
 function Search() {
 
-    const navigate = useNavigate();
+    const navigate = useNavigate(); // NEW
 
     const [type, setType] = useState('');
     const [author, setAuthor] = useState('');
-    const [wishAuthor, setWishAuthor] = useState('');
-    const authors = [...new Set(Items.map((item) => item.Author).filter(Boolean))];
     const [query, setQuery] = useState('');
-    const [searchTerm, setSearchTerm] = useState('');
+    const [books, setBooks] = useState([]);
+    const [authors, setAuthors] = useState([]);
+    
+    console.log(books.map((b) => b.Type));
 
-    //Filter Data;
-    const q = String(searchTerm ?? '').toLowerCase();
+const filteredBooks = books.filter((b) => {
+    const authorMatch = author === '' || b.Author === author;
 
-    const results = Items.filter((item) =>
-        String(item.Title ?? '').toLowerCase().includes(q) &&
-        (author === '' || item.Author === author) &&
-        (type === '' || item.ItemTypeID === type)
-    );
+    const typeMatch = type === '' || 
+        b.Type?.toUpperCase() === type.toUpperCase();
 
+    return authorMatch && typeMatch;
+});
 
+    // Display Books
+    useEffect(() => {
+        const displayBooks = async () => {
+            try {
+                const response = await fetch("http://localhost:3001/api/display", {
+                    method: "GET",
+                    credentials: "include",
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    setBooks(result);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        };
+        displayBooks();
+    }, []);
+
+    useEffect(() => {
+        const displayAuthors = async () => {
+            try {
+                const response = await fetch("http://localhost:3001/api/authors", {
+                    method: "GET",
+                    credentials: "include",
+                });
+
+                if (response.ok) {
+                    const result = await response.json();
+                    setAuthors(result);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        };
+
+        displayAuthors();
+    }, []);
+
+    //Uses search, no fetch because its actually just a normal way when clicking the button
+    const searchBooks = async () => {
+        try {
+            const response = await fetch(
+                `http://localhost:3001/api/search?q=${encodeURIComponent(query)}`,
+                {
+                    method: "GET",
+                    credentials: "include",
+                }
+            );
+
+            if (response.ok) {
+                const result = await response.json();
+                setBooks(result);
+            }
+        } catch (err) {
+            console.error(err);
+        }
+    };
 
     return (
         <div>
             <BorrowerNavbar />
             <div className={styles['search-bar']}>
-                <SearchBar query={query} setQuery={setQuery} onSearch={() => setSearchTerm(query)} />
+                <SearchBar query={query} setQuery={setQuery} onSearch={searchBooks} />
             </div>
             <div className={styles['filter-container']}>
                 <div>
@@ -59,7 +107,9 @@ function Search() {
                     >
                         <option value="">All</option>
                         {authors.map((a) => (
-                            <option key={a} value={a}>{a}</option>
+                            <option key={a.Author} value={a.Author}>
+                                {a.Author}
+                            </option>
                         ))}
                     </select>
 
@@ -71,10 +121,11 @@ function Search() {
                         onChange={(e) => setType(e.target.value)}
                     >
                         <option value="">All</option>
+                        {/* CHANGED: values now match the item types in db.js (Book, Electronic, Article, Research Paper) */}
                         <option value="BOOK">Book</option>
-                        <option value="JOURNAL">Journal</option>
-                        <option value="RESEARCH_PAPER">Research Paper</option>
-                        <option value="ELECTRONIC_DEVICE">Electronic Device</option>
+                        <option value="ELECTRONIC">Electronic</option>
+                        <option value="ARTICLE">Article</option>
+                        <option value="RESEARCH PAPER">Research Paper</option>
                     </select>
 
                 </div>
@@ -83,44 +134,21 @@ function Search() {
             </div>
 
             <div className={styles['book-grid']}>
-                {results.length === 0 && (
-                    <div className={styles['wishlist']}>
-                        <p>No items found. Request "{searchTerm}"</p>
-                        <p>You can add an unavailabe item to wishlist</p>
-                        <input className={styles['wish-input']}
-                            placeholder="Item wanted"
-                            value={wishAuthor}
-                            onChange={(e) => setWishAuthor(e.target.value)}
-                        />
-                        <button className={styles['wish-button']}
-                            onClick={() => navigate("/account", {
-                                state: {
-                                    newWishlist: {
-                                        wishlistId: `new-${Date.now()}`,
-                                        title: wishAuthor,
-                                        status: "Pending",
-                                    },
-                                },
-                            })}
-                        >
-                            Add to wishlist
-                        </button>
-                    </div>
-                )}
-                {results.map((item) => (
-                    <section key={item.ItemID} className={styles['book-card']}>
+                {/* Maps books when in screen to browse */}
+                {filteredBooks.map((b) => (
+                    <section key={b.ItemID} className={styles['book-card']}>
                         <section className={styles['book-cover']}>
-                            <img src={getCover(item)} alt={item.Title} />
+                            {b.CoverURL && (
+                                <img src={b.CoverURL} alt={`Cover of ${b.Title}`} />
+                            )}
                         </section>
                         <div className={styles['book-placement']}>
-                            <p className={styles['book-title']}>{item.Title}</p>
-                            <p className={styles['book-description']}>by {item.Author}</p>
-                            <p className={styles['book-description']}> {item.Description}</p>
-                            <p className={styles['book-description']}> {item.Status}</p>
-                            <SelectButton onClick={() => navigate("/item-details", { state: { item } })} />
+                            <p className={styles['book-title']}>{b.Title}</p>
+                            <p className={styles['book-description']}>by {b.Author}</p>          
+                            <p className={styles['book-description']}> {b.Description}</p>
+                            <SelectButton onClick={() => navigate("/item-details", { state: { item: b } })} />
                         </div>
                     </section>
-
                 ))}
             </div>
             <Footer />
