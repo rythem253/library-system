@@ -1,3 +1,8 @@
+// ==========================================
+// Borrower routes - all start with /api/borrower
+// (Rythem's file)
+// ==========================================
+
 const express = require("express");
 const bcrypt = require("bcryptjs");
 const db = require("./db"); // better-sqlite3 connection (synchronous)

@@ -9,6 +9,9 @@ const db = new Database(path.join(__dirname, 'library.sqlite'));
 // SQLite ignores foreign keys unless this is turned on
 db.pragma('foreign_keys = ON');
 
+// SQLite ignores foreign keys unless this is turned on
+db.pragma('foreign_keys = ON');
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS ItemType (
     ItemTypeID TEXT PRIMARY KEY,
