@@ -67,6 +67,10 @@ const filteredBooks = books.filter((b) => {
         displayAuthors();
     }, []);
 
+    async function addWishlist() {
+
+    }
+
     //Uses search, no fetch because its actually just a normal way when clicking the button
     const searchBooks = async () => {
         try {
@@ -81,6 +85,8 @@ const filteredBooks = books.filter((b) => {
             if (response.ok) {
                 const result = await response.json();
                 setBooks(result);
+            } else {
+                addWishlist();
             }
         } catch (err) {
             console.error(err);
@@ -150,6 +156,10 @@ const filteredBooks = books.filter((b) => {
                         </div>
                     </section>
                 ))}
+            </div>
+
+            <div>
+                <p>Wishlist</p>
             </div>
             <Footer />
         </div>

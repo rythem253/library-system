@@ -85,6 +85,9 @@ function BorrowerAccount() {
                         <label className={styles['text-design']}>
                             {b?.Title} By {b?.Author}
                         </label>
+                        <button className={styles['button']}>
+                            Mark as returned
+                        </button >
                     </div>
                 ))}
             </section>
@@ -94,7 +97,7 @@ function BorrowerAccount() {
                 {holds.map((a) => (
                     <div key={a.HoldID}>
                         <label className={styles['text-design']}>
-                            {a?.Title}
+                            {a?.Title} By   {a?.Author}
                         </label>
                     </div>
                 ))}
