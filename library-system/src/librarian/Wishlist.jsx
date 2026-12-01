@@ -1,20 +1,62 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import styles from './Librarian.module.css';
 import StatusBadge from './StatusBadge.jsx';
-import { wishlist as mockWishlist, getBorrowerName } from '../data/mockData.js';
+import { API_URL } from './api.js';
 
 function Wishlist() {
-  const [requests, setRequests] = useState(mockWishlist);
+  const [requests, setRequests] = useState([]);
   const [statusFilter, setStatusFilter] = useState('All');
+  const [message, setMessage] = useState('');
 
-  const shown = requests.filter((r) => statusFilter === 'All' || r.status === statusFilter);
-
-  function updateStatus(wishlistId, status) {
-    setRequests(requests.map((r) => (r.wishlistId === wishlistId ? { ...r, status } : r)));
+  async function loadRequests() {
+    try {
+      const response = await fetch(`${API_URL}/wishlist`, { credentials: 'include' });
+      if (response.ok) {
+        setRequests(await response.json());
+      }
+    } catch (err) {
+      setMessage('Could not connect to the server.');
+    }
   }
 
-  function removeRequest(wishlistId) {
-    setRequests(requests.filter((r) => r.wishlistId !== wishlistId));
+  useEffect(() => {
+    loadRequests();
+  }, []);
+
+  const shown = requests.filter((r) => statusFilter === 'All' || r.Status === statusFilter);
+
+  async function updateStatus(wishlistId, status) {
+    try {
+      const response = await fetch(`${API_URL}/wishlist/${wishlistId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status }),
+      });
+      const data = await response.json();
+      setMessage(data.message);
+      if (response.ok) {
+        loadRequests();
+      }
+    } catch (err) {
+      setMessage('Could not connect to the server.');
+    }
+  }
+
+  async function removeRequest(wishlistId) {
+    try {
+      const response = await fetch(`${API_URL}/wishlist/${wishlistId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+      });
+      const data = await response.json();
+      setMessage(data.message);
+      if (response.ok) {
+        loadRequests();
+      }
+    } catch (err) {
+      setMessage('Could not connect to the server.');
+    }
   }
 
   return (
@@ -29,6 +71,8 @@ function Wishlist() {
           <option value="Denied">Denied</option>
         </select>
       </div>
+
+      {message && <p className={styles.info}>{message}</p>}
 
       <div className={styles.tableWrap}>
         <table className={styles.table}>
@@ -45,20 +89,20 @@ function Wishlist() {
           </thead>
           <tbody>
             {shown.map((r) => (
-              <tr key={r.wishlistId}>
-                <td>{r.wishlistId}</td>
-                <td>{getBorrowerName(r.borrowerId)}</td>
-                <td>{r.title}</td>
-                <td>{r.author}</td>
-                <td>{r.requestDate}</td>
-                <td><StatusBadge status={r.status} /></td>
+              <tr key={r.WishlistID}>
+                <td>{r.WishlistID}</td>
+                <td>{r.BorrowerName}</td>
+                <td>{r.Title}</td>
+                <td>{r.Author}</td>
+                <td>{r.RequestDate}</td>
+                <td><StatusBadge status={r.Status} /></td>
                 <td className={styles.actions}>
-                  <select value={r.status} onChange={(e) => updateStatus(r.wishlistId, e.target.value)}>
+                  <select value={r.Status} onChange={(e) => updateStatus(r.WishlistID, e.target.value)}>
                     <option value="Pending">Pending</option>
                     <option value="Approved">Approved</option>
                     <option value="Denied">Denied</option>
                   </select>
-                  <button type="button" className={styles.btnDanger} onClick={() => removeRequest(r.wishlistId)}>Remove</button>
+                  <button type="button" className={styles.btnDanger} onClick={() => removeRequest(r.WishlistID)}>Remove</button>
                 </td>
               </tr>
             ))}

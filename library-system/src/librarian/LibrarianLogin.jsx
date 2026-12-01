@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './Librarian.module.css';
+import { API_URL } from './api.js';
 
 function LibrarianLogin() {
   const [username, setUsername] = useState('');
@@ -8,7 +9,7 @@ function LibrarianLogin() {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     if (username.trim() === '' || password === '') {
@@ -16,8 +17,23 @@ function LibrarianLogin() {
       return;
     }
 
-    // Prototype only: any username/password is accepted (no backend yet)
-    navigate('/librarian/dashboard');
+    try {
+      const response = await fetch(`${API_URL}/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ username: username.trim(), password }),
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        navigate('/librarian/dashboard');
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Could not connect to the server.');
+    }
   }
 
   return (
@@ -47,7 +63,7 @@ function LibrarianLogin() {
         {error && <p className={styles.error}>{error}</p>}
 
         <button type="submit" className={styles.btnPrimary}>LOGIN</button>
-        <p className={styles.hint}>Demo: any username and password will work.</p>
+        <p className={styles.hint}>Demo: librarian / library123</p>
         <Link to="/" className={styles.backLink}>← Back to start</Link>
       </form>
     </div>

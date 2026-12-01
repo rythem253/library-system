@@ -1,31 +1,73 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import styles from './Librarian.module.css';
 import StatusBadge from './StatusBadge.jsx';
-import { fines as mockFines, borrowers, getBorrowerName } from '../data/mockData.js';
+import { API_URL } from './api.js';
 
 function Fines() {
-  const [fineList, setFineList] = useState(mockFines);
+  const [fineList, setFineList] = useState([]);
+  const [borrowers, setBorrowers] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [newFine, setNewFine] = useState({ borrowerId: 'B001', amount: '', reason: '' });
   const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  async function loadFines() {
+    try {
+      const response = await fetch(`${API_URL}/fines`, { credentials: 'include' });
+      if (response.ok) {
+        setFineList(await response.json());
+      }
+    } catch (err) {
+      setError('Could not connect to the server.');
+    }
+  }
+
+  useEffect(() => {
+    async function loadBorrowers() {
+      try {
+        const response = await fetch(`${API_URL}/borrowers`, { credentials: 'include' });
+        if (response.ok) {
+          setBorrowers(await response.json());
+        }
+      } catch (err) {
+        setError('Could not connect to the server.');
+      }
+    }
+    loadFines();
+    loadBorrowers();
+  }, []);
 
   const text = search.trim().toLowerCase();
   const shown = fineList.filter((f) => {
-    const matchesText = getBorrowerName(f.borrowerId).toLowerCase().includes(text);
-    const matchesStatus = statusFilter === 'All' || f.status === statusFilter;
+    const matchesText = f.BorrowerName.toLowerCase().includes(text);
+    const matchesStatus = statusFilter === 'All' || f.Status === statusFilter;
     return matchesText && matchesStatus;
   });
 
   const unpaidTotal = shown
-    .filter((f) => f.status === 'Unpaid')
-    .reduce((sum, f) => sum + f.amount, 0);
+    .filter((f) => f.Status === 'Unpaid')
+    .reduce((sum, f) => sum + f.Amount, 0);
 
-  function updateStatus(fineId, status) {
-    setFineList(fineList.map((f) => (f.fineId === fineId ? { ...f, status } : f)));
+  async function updateStatus(fineId, status) {
+    try {
+      const response = await fetch(`${API_URL}/fines/${fineId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status }),
+      });
+      const data = await response.json();
+      setMessage(data.message);
+      if (response.ok) {
+        loadFines();
+      }
+    } catch (err) {
+      setError('Could not connect to the server.');
+    }
   }
 
-  function handleAddFine(event) {
+  async function handleAddFine(event) {
     event.preventDefault();
     const amount = Number(newFine.amount);
     if (newFine.amount === '' || amount <= 0) {
@@ -36,16 +78,27 @@ function Fines() {
       setError('Please enter a reason.');
       return;
     }
-    const fine = {
-      fineId: 'F' + (500 + fineList.length),
-      borrowerId: newFine.borrowerId,
-      amount,
-      reason: newFine.reason.trim(),
-      status: 'Unpaid',
-    };
-    setFineList([fine, ...fineList]);
-    setNewFine({ borrowerId: 'B001', amount: '', reason: '' });
-    setError('');
+
+    try {
+      const response = await fetch(`${API_URL}/fines`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ borrowerId: newFine.borrowerId, amount, reason: newFine.reason.trim() }),
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        setMessage(data.message);
+        setNewFine({ borrowerId: 'B001', amount: '', reason: '' });
+        setError('');
+        loadFines();
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Could not connect to the server.');
+    }
   }
 
   return (
@@ -69,6 +122,7 @@ function Fines() {
       </div>
 
       <p className={styles.estimate}>Unpaid total (shown): ${unpaidTotal.toFixed(2)}</p>
+      {message && <p className={styles.success}>{message}</p>}
 
       <div className={styles.tableWrap}>
         <table className={styles.table}>
@@ -84,17 +138,17 @@ function Fines() {
           </thead>
           <tbody>
             {shown.map((f) => (
-              <tr key={f.fineId}>
-                <td>{f.fineId}</td>
-                <td>{getBorrowerName(f.borrowerId)}</td>
-                <td>${f.amount.toFixed(2)}</td>
-                <td>{f.reason}</td>
-                <td><StatusBadge status={f.status} /></td>
+              <tr key={f.FineID}>
+                <td>{f.FineID}</td>
+                <td>{f.BorrowerName}</td>
+                <td>${f.Amount.toFixed(2)}</td>
+                <td>{f.Reason}</td>
+                <td><StatusBadge status={f.Status} /></td>
                 <td className={styles.actions}>
-                  {f.status === 'Unpaid' && (
+                  {f.Status === 'Unpaid' && (
                     <>
-                      <button type="button" className={styles.btnSmall} onClick={() => updateStatus(f.fineId, 'Paid')}>Mark Paid</button>
-                      <button type="button" className={styles.btnSmall} onClick={() => updateStatus(f.fineId, 'Waived')}>Waive</button>
+                      <button type="button" className={styles.btnSmall} onClick={() => updateStatus(f.FineID, 'Paid')}>Mark Paid</button>
+                      <button type="button" className={styles.btnSmall} onClick={() => updateStatus(f.FineID, 'Waived')}>Waive</button>
                     </>
                   )}
                 </td>
@@ -114,7 +168,7 @@ function Fines() {
           <label htmlFor="fineBorrower">Borrower</label>
           <select id="fineBorrower" value={newFine.borrowerId} onChange={(e) => setNewFine({ ...newFine, borrowerId: e.target.value })}>
             {borrowers.map((b) => (
-              <option key={b.borrowerId} value={b.borrowerId}>{b.firstName} {b.lastName} ({b.cardNumber})</option>
+              <option key={b.BorrowerID} value={b.BorrowerID}>{b.FirstName} {b.LastName} ({b.CardNumber})</option>
             ))}
           </select>
 

@@ -1,16 +1,34 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './Librarian.module.css';
-import { loans, getBorrowerName, getItem, isOverdue, daysLate, lateFeeEstimate, TODAY } from '../data/mockData.js';
+import { API_URL, todayString } from './api.js';
 
 function OverdueLoans() {
-  // Most overdue first
-  const overdue = loans.filter(isOverdue).sort((a, b) => daysLate(b) - daysLate(a));
+  const [overdue, setOverdue] = useState([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    async function loadOverdue() {
+      try {
+        // The server sorts them most overdue first
+        const response = await fetch(`${API_URL}/loans/overdue`, { credentials: 'include' });
+        if (response.ok) {
+          setOverdue(await response.json());
+        }
+      } catch (err) {
+        setError('Could not connect to the server.');
+      }
+    }
+    loadOverdue();
+  }, []);
 
   return (
     <section>
       <Link to="/librarian/loans" className={styles.backLink}>← Back to Loans</Link>
       <h1 className={styles.pageTitle}>Overdue Loans</h1>
-      <p className={styles.muted}>As of {TODAY}. Late fee: $0.50 per day, capped at the item price.</p>
+      <p className={styles.muted}>As of {todayString()}. Late fee: $0.50 per day, capped at the item price.</p>
+
+      {error && <p className={styles.error}>{error}</p>}
 
       <div className={styles.tableWrap}>
         <table className={styles.table}>
@@ -26,13 +44,13 @@ function OverdueLoans() {
           </thead>
           <tbody>
             {overdue.map((loan) => (
-              <tr key={loan.loanId}>
-                <td>{loan.loanId}</td>
-                <td>{getBorrowerName(loan.borrowerId)}</td>
-                <td>{getItem(loan.itemId).title}</td>
-                <td>{loan.dueDate}</td>
-                <td>{daysLate(loan)}</td>
-                <td>${lateFeeEstimate(loan).toFixed(2)}</td>
+              <tr key={loan.LoanID}>
+                <td>{loan.LoanID}</td>
+                <td>{loan.BorrowerName}</td>
+                <td>{loan.Title}</td>
+                <td>{loan.DueDate}</td>
+                <td>{loan.DaysLate}</td>
+                <td>${loan.EstimatedFee.toFixed(2)}</td>
               </tr>
             ))}
             {overdue.length === 0 && (

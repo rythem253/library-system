@@ -1,51 +1,90 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './Librarian.module.css';
 import StatusBadge from './StatusBadge.jsx';
-import {
-  loans as mockLoans, getBorrowerName, getItem, isOverdue, daysLate, lateFeeEstimate, TODAY,
-} from '../data/mockData.js';
+import { API_URL, todayString } from './api.js';
 
+const LATE_FEE_PER_DAY = 0.5;
 const DAMAGE_FEE = 10;
 
+// Number of days from dateA to dateB (both "YYYY-MM-DD")
+function daysBetween(dateA, dateB) {
+  const ms = new Date(dateB) - new Date(dateA);
+  return Math.round(ms / (1000 * 60 * 60 * 24));
+}
+
 function Loans() {
-  const [loanList, setLoanList] = useState(mockLoans);
+  const [loanList, setLoanList] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('Active');
   const [returning, setReturning] = useState(null); // loan being processed
   const [damaged, setDamaged] = useState(false);
   const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const today = todayString();
+
+  async function loadLoans() {
+    try {
+      const response = await fetch(`${API_URL}/loans`, { credentials: 'include' });
+      if (response.ok) {
+        setLoanList(await response.json());
+      }
+    } catch (err) {
+      setError('Could not connect to the server.');
+    }
+  }
+
+  useEffect(() => {
+    loadLoans();
+  }, []);
 
   const text = search.trim().toLowerCase();
   const shownLoans = loanList.filter((loan) => {
-    const matchesText = getBorrowerName(loan.borrowerId).toLowerCase().includes(text);
-    const matchesStatus = statusFilter === 'All' || loan.status === statusFilter;
+    const matchesText = loan.BorrowerName.toLowerCase().includes(text);
+    const matchesStatus = statusFilter === 'All' || loan.Status === statusFilter;
     return matchesText && matchesStatus;
   });
+
+  function isOverdue(loan) {
+    return loan.Status === 'Active' && loan.DueDate < today;
+  }
 
   function startReturn(loan) {
     setReturning(loan);
     setDamaged(false);
     setMessage('');
+    setError('');
   }
 
-  // Estimate: late fee ($0.50/day, capped at price) + item price and $10 if damaged
-  function totalEstimate() {
-    if (!returning) return 0;
-    const item = getItem(returning.itemId);
-    let total = lateFeeEstimate(returning);
-    if (damaged) total += item.price + DAMAGE_FEE;
-    return total;
+  // Estimate shown before confirming (the server does the real calculation)
+  const daysLate = returning ? Math.max(0, daysBetween(returning.DueDate, today)) : 0;
+  const lateFee = returning ? Math.min(daysLate * LATE_FEE_PER_DAY, returning.Price) : 0;
+  let totalEstimate = lateFee;
+  if (returning && damaged) {
+    totalEstimate += returning.Price + DAMAGE_FEE;
   }
 
-  function confirmReturn() {
-    setLoanList(loanList.map((loan) =>
-      loan.loanId === returning.loanId
-        ? { ...loan, status: 'Returned', returnDate: TODAY }
-        : loan
-    ));
-    setMessage(`Return processed for ${returning.loanId}. Fees charged: $${totalEstimate().toFixed(2)}.`);
-    setReturning(null);
+  async function confirmReturn() {
+    try {
+      const response = await fetch(`${API_URL}/loans/${returning.LoanID}/return`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ damaged }),
+      });
+      const data = await response.json();
+
+      if (response.ok) {
+        const fees = data.lateFee + data.damageFee;
+        setMessage(`Return processed for ${returning.LoanID}. Fees charged: $${fees.toFixed(2)}.`);
+        setReturning(null);
+        loadLoans();
+      } else {
+        setError(data.message);
+      }
+    } catch (err) {
+      setError('Could not connect to the server.');
+    }
   }
 
   return (
@@ -70,6 +109,7 @@ function Loans() {
       </div>
 
       {message && <p className={styles.success}>{message}</p>}
+      {error && <p className={styles.error}>{error}</p>}
 
       <div className={styles.tableWrap}>
         <table className={styles.table}>
@@ -86,15 +126,15 @@ function Loans() {
           </thead>
           <tbody>
             {shownLoans.map((loan) => (
-              <tr key={loan.loanId}>
-                <td>{loan.loanId}</td>
-                <td>{getBorrowerName(loan.borrowerId)}</td>
-                <td>{getItem(loan.itemId).title}</td>
-                <td>{loan.checkoutDate}</td>
-                <td>{loan.dueDate}</td>
-                <td><StatusBadge status={isOverdue(loan) ? 'Overdue' : loan.status} /></td>
+              <tr key={loan.LoanID}>
+                <td>{loan.LoanID}</td>
+                <td>{loan.BorrowerName}</td>
+                <td>{loan.Title}</td>
+                <td>{loan.CheckoutDate}</td>
+                <td>{loan.DueDate}</td>
+                <td><StatusBadge status={isOverdue(loan) ? 'Overdue' : loan.Status} /></td>
                 <td>
-                  {loan.status === 'Active' && (
+                  {loan.Status === 'Active' && (
                     <button type="button" className={styles.btnSmall} onClick={() => startReturn(loan)}>Process Return</button>
                   )}
                 </td>
@@ -110,18 +150,18 @@ function Loans() {
       {/* Process Return panel with a live fee estimate */}
       {returning && (
         <div className={styles.card}>
-          <h2 className={styles.sectionTitle}>Process Return: {returning.loanId}</h2>
-          <p><strong>Item:</strong> {getItem(returning.itemId).title}</p>
-          <p><strong>Borrower:</strong> {getBorrowerName(returning.borrowerId)}</p>
-          <p><strong>Days late:</strong> {daysLate(returning)}</p>
-          <p><strong>Late fee:</strong> ${lateFeeEstimate(returning).toFixed(2)}</p>
+          <h2 className={styles.sectionTitle}>Process Return: {returning.LoanID}</h2>
+          <p><strong>Item:</strong> {returning.Title}</p>
+          <p><strong>Borrower:</strong> {returning.BorrowerName}</p>
+          <p><strong>Days late:</strong> {daysLate}</p>
+          <p><strong>Late fee:</strong> ${lateFee.toFixed(2)}</p>
 
           <label className={styles.checkboxLabel}>
             <input type="checkbox" checked={damaged} onChange={(e) => setDamaged(e.target.checked)} />
             Item returned damaged (item price + ${DAMAGE_FEE} fee)
           </label>
 
-          <p className={styles.estimate}>Estimated total fees: ${totalEstimate().toFixed(2)}</p>
+          <p className={styles.estimate}>Estimated total fees: ${totalEstimate.toFixed(2)}</p>
 
           <div className={styles.formButtons}>
             <button type="button" className={styles.btnPrimary} onClick={confirmReturn}>Confirm Return</button>
