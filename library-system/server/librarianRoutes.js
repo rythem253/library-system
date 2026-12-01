@@ -12,9 +12,12 @@ const router = express.Router();
 const LATE_FEE_PER_DAY = 0.5;
 const DAMAGE_FEE = 10;
 
-// Today's date as "YYYY-MM-DD"
+// Today's date as "YYYY-MM-DD" (local time)
 function today() {
-    return new Date().toISOString().slice(0, 10);
+    const d = new Date();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${d.getFullYear()}-${month}-${day}`;
 }
 
 // Number of days from dateA to dateB
@@ -104,26 +107,32 @@ router.get("/items/:itemId", requireLibrarian, (req, res) => {
 
 // POST /api/librarian/items
 router.post("/items", requireLibrarian, (req, res) => {
-    const { itemId, itemTypeId, title, author, description, isbn, price, status } = req.body;
+    const { itemTypeId, title, author, description, isbn, price, status } = req.body;
 
-    if (!itemId || !itemTypeId || !title || price === undefined || price === "") {
-        return res.status(400).json({ message: "Item ID, type, title and price are required." });
+    if (!itemTypeId || !title || price === undefined || price === "") {
+        return res.status(400).json({ message: "Type, title and price are required." });
     }
-    if (Number(price) < 0) {
-        return res.status(400).json({ message: "Price cannot be negative." });
+    if (Number(price) <= 0) {
+        return res.status(400).json({ message: "Price must be greater than 0." });
     }
 
-    const existing = db.prepare("SELECT ItemID FROM Item WHERE ItemID = ?").get(itemId);
-    if (existing) {
-        return res.status(400).json({ message: "An item with this ID already exists." });
-    }
+    // Make the next item ID, e.g. I1010 -> I1011
+    const ids = db.prepare("SELECT ItemID FROM Item").all();
+    let biggest = 1000;
+    ids.forEach((row) => {
+        const number = Number(row.ItemID.slice(1));
+        if (number > biggest) {
+            biggest = number;
+        }
+    });
+    const itemId = "I" + (biggest + 1);
 
     try {
         db.prepare(`
             INSERT INTO Item (ItemID, ItemTypeID, Title, Author, Description, ISBN, Price, Status)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         `).run(itemId, itemTypeId, title, author || null, description || null, isbn || null, Number(price), status || "Available");
-        res.status(201).json({ message: "Item added." });
+        res.status(201).json({ message: "Item added.", itemId });
     } catch (error) {
         res.status(400).json({ message: "Could not add item. Check the item type." });
     }
@@ -216,7 +225,8 @@ router.put("/loans/:loanId/return", requireLibrarian, (req, res) => {
     const returnDate = today();
     const daysLate = Math.max(0, daysBetween(loan.DueDate, returnDate));
     const lateFee = Math.min(daysLate * LATE_FEE_PER_DAY, loan.Price);
-    const damageFee = req.body.damaged ? DAMAGE_FEE : 0;
+    // Damaged: borrower pays the item price + $10
+    const damageFee = req.body.damaged ? loan.Price + DAMAGE_FEE : 0;
 
     // Update the loan and the item
     db.prepare(`
@@ -236,7 +246,7 @@ router.put("/loans/:loanId/return", requireLibrarian, (req, res) => {
         addFine.run("F" + Date.now(), loan.BorrowerID, loan.LoanID, lateFee, `Late return (${daysLate} days)`);
     }
     if (damageFee > 0) {
-        addFine.run("F" + (Date.now() + 1), loan.BorrowerID, loan.LoanID, damageFee, "Damaged item fee");
+        addFine.run("F" + (Date.now() + 1), loan.BorrowerID, loan.LoanID, damageFee, `Damaged item: ${loan.Title} ($${loan.Price} + $${DAMAGE_FEE} fee)`);
     }
     if (lateFee + damageFee > 0) {
         db.prepare("UPDATE Borrower SET FineBalance = FineBalance + ? WHERE BorrowerID = ?")
@@ -259,6 +269,25 @@ router.get("/borrowers", requireLibrarian, (req, res) => {
     res.json(borrowers);
 });
 
+// PUT /api/librarian/borrowers/:borrowerId/ban
+// Body: { banned: true/false }
+router.put("/borrowers/:borrowerId/ban", requireLibrarian, (req, res) => {
+    const borrower = db.prepare("SELECT * FROM Borrower WHERE BorrowerID = ?").get(req.params.borrowerId);
+    if (!borrower) {
+        return res.status(404).json({ message: "Borrower not found." });
+    }
+
+    // Business rule: a ban can only be lifted once all fines are paid
+    if (!req.body.banned && borrower.FineBalance > 0) {
+        return res.status(400).json({
+            message: `${borrower.FirstName} has $${borrower.FineBalance.toFixed(2)} in unpaid fines. Fines must be paid before lifting the ban.`,
+        });
+    }
+
+    db.prepare("UPDATE Borrower SET IsBanned = ? WHERE BorrowerID = ?").run(req.body.banned ? 1 : 0, borrower.BorrowerID);
+    res.json({ message: `${borrower.FirstName} ${borrower.LastName} was ${req.body.banned ? "banned" : "unbanned"}.` });
+});
+
 // ---------- Fines ----------
 
 // GET /api/librarian/fines
@@ -269,6 +298,50 @@ router.get("/fines", requireLibrarian, (req, res) => {
         ORDER BY Fine.IssuedDate DESC, Fine.FineID
     `).all();
     res.json(fines);
+});
+
+// POST /api/librarian/fines
+// Body: { borrowerId, amount, reason }
+router.post("/fines", requireLibrarian, (req, res) => {
+    const { borrowerId, amount, reason } = req.body;
+
+    if (!borrowerId || !reason || Number(amount) <= 0) {
+        return res.status(400).json({ message: "Borrower, a reason and an amount greater than 0 are required." });
+    }
+
+    try {
+        db.prepare(`
+            INSERT INTO Fine (FineID, BorrowerID, Amount, Reason, Status)
+            VALUES (?, ?, ?, ?, 'Unpaid')
+        `).run("F" + Date.now(), borrowerId, Number(amount), reason);
+        db.prepare("UPDATE Borrower SET FineBalance = FineBalance + ? WHERE BorrowerID = ?").run(Number(amount), borrowerId);
+        res.status(201).json({ message: "Fine added." });
+    } catch (error) {
+        res.status(400).json({ message: "Could not add fine. Check the borrower." });
+    }
+});
+
+// PUT /api/librarian/fines/:fineId
+// Body: { status: "Paid" or "Waived" }
+router.put("/fines/:fineId", requireLibrarian, (req, res) => {
+    const { status } = req.body;
+
+    if (status !== "Paid" && status !== "Waived") {
+        return res.status(400).json({ message: "Status must be Paid or Waived." });
+    }
+
+    const fine = db.prepare("SELECT * FROM Fine WHERE FineID = ?").get(req.params.fineId);
+    if (!fine) {
+        return res.status(404).json({ message: "Fine not found." });
+    }
+    if (fine.Status !== "Unpaid") {
+        return res.status(400).json({ message: "This fine is already closed." });
+    }
+
+    db.prepare("UPDATE Fine SET Status = ? WHERE FineID = ?").run(status, fine.FineID);
+    // Take it off the borrower's balance
+    db.prepare("UPDATE Borrower SET FineBalance = FineBalance - ? WHERE BorrowerID = ?").run(fine.Amount, fine.BorrowerID);
+    res.json({ message: `Fine ${status.toLowerCase()}.` });
 });
 
 // ---------- Wishlist ----------
@@ -284,12 +357,12 @@ router.get("/wishlist", requireLibrarian, (req, res) => {
 });
 
 // PUT /api/librarian/wishlist/:wishlistId
-// Body: { status: "Approved" or "Denied" }
+// Body: { status: "Pending", "Approved" or "Denied" }
 router.put("/wishlist/:wishlistId", requireLibrarian, (req, res) => {
     const { status } = req.body;
 
-    if (status !== "Approved" && status !== "Denied") {
-        return res.status(400).json({ message: "Status must be Approved or Denied." });
+    if (status !== "Pending" && status !== "Approved" && status !== "Denied") {
+        return res.status(400).json({ message: "Status must be Pending, Approved or Denied." });
     }
 
     const result = db.prepare("UPDATE Wishlist SET Status = ? WHERE WishlistID = ?").run(status, req.params.wishlistId);
@@ -299,12 +372,22 @@ router.put("/wishlist/:wishlistId", requireLibrarian, (req, res) => {
     res.json({ message: `Request ${status.toLowerCase()}.` });
 });
 
+// DELETE /api/librarian/wishlist/:wishlistId
+router.delete("/wishlist/:wishlistId", requireLibrarian, (req, res) => {
+    const result = db.prepare("DELETE FROM Wishlist WHERE WishlistID = ?").run(req.params.wishlistId);
+    if (result.changes === 0) {
+        return res.status(404).json({ message: "Request not found." });
+    }
+    res.json({ message: "Request removed." });
+});
+
 // ---------- Dashboard ----------
 
 // GET /api/librarian/dashboard
 router.get("/dashboard", requireLibrarian, (req, res) => {
     const totalItems = db.prepare("SELECT COUNT(*) AS n FROM Item").get().n;
-    const checkedOut = db.prepare("SELECT COUNT(*) AS n FROM Item WHERE Status = 'CheckedOut'").get().n;
+    const activeLoans = db.prepare("SELECT COUNT(*) AS n FROM Loan WHERE Status = 'Active'").get().n;
+    const totalBorrowers = db.prepare("SELECT COUNT(*) AS n FROM Borrower").get().n;
     const overdue = db.prepare("SELECT COUNT(*) AS n FROM Loan WHERE Status = 'Active' AND DueDate < ?").get(today()).n;
     // Add up all unpaid fines in JavaScript
     const unpaidRows = db.prepare("SELECT Amount FROM Fine WHERE Status = 'Unpaid'").all();
@@ -315,7 +398,7 @@ router.get("/dashboard", requireLibrarian, (req, res) => {
     unpaidFines = Number(unpaidFines.toFixed(2));
     const pendingRequests = db.prepare("SELECT COUNT(*) AS n FROM Wishlist WHERE Status = 'Pending'").get().n;
 
-    res.json({ totalItems, checkedOut, overdue, unpaidFines, pendingRequests });
+    res.json({ totalItems, activeLoans, overdue, totalBorrowers, unpaidFines, pendingRequests });
 });
 
 module.exports = router;

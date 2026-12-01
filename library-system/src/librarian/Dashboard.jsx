@@ -1,15 +1,39 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './Librarian.module.css';
-import { items, loans, borrowers, getBorrowerName, getItem, isOverdue } from '../data/mockData.js';
+import { API_URL } from './api.js';
 
 function Dashboard() {
-  const activeLoans = loans.filter((l) => l.status === 'Active');
-  const overdueLoans = activeLoans.filter(isOverdue);
+  const [stats, setStats] = useState(null);
+  const [recentLoans, setRecentLoans] = useState([]);
+  const [error, setError] = useState('');
 
-  // Most recent loans first
-  const recentLoans = [...loans]
-    .sort((a, b) => b.checkoutDate.localeCompare(a.checkoutDate))
-    .slice(0, 5);
+  useEffect(() => {
+    async function loadDashboard() {
+      try {
+        const statsResponse = await fetch(`${API_URL}/dashboard`, { credentials: 'include' });
+        const loansResponse = await fetch(`${API_URL}/loans`, { credentials: 'include' });
+
+        if (statsResponse.ok && loansResponse.ok) {
+          setStats(await statsResponse.json());
+          const loans = await loansResponse.json();
+          setRecentLoans(loans.slice(0, 5)); // newest 5 (server sorts newest first)
+        } else {
+          setError('Could not load the dashboard.');
+        }
+      } catch (err) {
+        setError('Could not connect to the server.');
+      }
+    }
+    loadDashboard();
+  }, []);
+
+  if (error) {
+    return <p className={styles.error}>{error}</p>;
+  }
+  if (!stats) {
+    return <p className={styles.muted}>Loading...</p>;
+  }
 
   return (
     <section>
@@ -18,19 +42,19 @@ function Dashboard() {
       <div className={styles.statGrid}>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Total Items</span>
-          <span className={styles.statValue}>{items.length}</span>
+          <span className={styles.statValue}>{stats.totalItems}</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Active Loans</span>
-          <span className={styles.statValue}>{activeLoans.length}</span>
+          <span className={styles.statValue}>{stats.activeLoans}</span>
         </div>
         <div className={`${styles.statCard} ${styles.statWarning}`}>
           <span className={styles.statLabel}>Overdue Loans</span>
-          <span className={styles.statValue}>{overdueLoans.length}</span>
+          <span className={styles.statValue}>{stats.overdue}</span>
         </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Total Borrowers</span>
-          <span className={styles.statValue}>{borrowers.length}</span>
+          <span className={styles.statValue}>{stats.totalBorrowers}</span>
         </div>
       </div>
 
@@ -56,12 +80,12 @@ function Dashboard() {
           </thead>
           <tbody>
             {recentLoans.map((loan) => (
-              <tr key={loan.loanId}>
-                <td>{loan.loanId}</td>
-                <td>{getBorrowerName(loan.borrowerId)}</td>
-                <td>{getItem(loan.itemId).title}</td>
-                <td>{loan.checkoutDate}</td>
-                <td>{loan.dueDate}</td>
+              <tr key={loan.LoanID}>
+                <td>{loan.LoanID}</td>
+                <td>{loan.BorrowerName}</td>
+                <td>{loan.Title}</td>
+                <td>{loan.CheckoutDate}</td>
+                <td>{loan.DueDate}</td>
               </tr>
             ))}
           </tbody>
