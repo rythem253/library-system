@@ -16,8 +16,6 @@ function Search() {
     const [books, setBooks] = useState([]);
     const [authors, setAuthors] = useState([]);
     
-    console.log(books.map((b) => b.Type));
-
 const filteredBooks = books.filter((b) => {
     const authorMatch = author === '' || b.Author === author;
 
@@ -127,7 +125,6 @@ const filteredBooks = books.filter((b) => {
                         onChange={(e) => setType(e.target.value)}
                     >
                         <option value="">All</option>
-                        {/* CHANGED: values now match the item types in db.js (Book, Electronic, Article, Research Paper) */}
                         <option value="BOOK">Book</option>
                         <option value="ELECTRONIC">Electronic</option>
                         <option value="ARTICLE">Article</option>
@@ -156,10 +153,6 @@ const filteredBooks = books.filter((b) => {
                         </div>
                     </section>
                 ))}
-            </div>
-
-            <div>
-                <p>Wishlist</p>
             </div>
             <Footer />
         </div>

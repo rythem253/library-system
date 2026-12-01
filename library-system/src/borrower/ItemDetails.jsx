@@ -12,29 +12,29 @@ function ItemDetails() {
 
     async function handleHold() {
         try {
-            const response = await fetch ("http://localhost:3001/api/hold", {
+            const response = await fetch("http://localhost:3001/api/hold", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
-                body: JSON.stringify({itemId: item.ItemID})
-        });
+                body: JSON.stringify({ itemId: item.ItemID })
+            });
 
-        const data = await response.json();
+            const data = await response.json();
 
-        if (response.ok) {
-            navigate("/account");
-        } else {
-            console.log("placeholder");
+            if (response.ok) {
+                navigate("/account");
+            } else {
+                console.log("placeholder");
+            }
+        } catch (err) {
+            console.log(err);
         }
-    } catch(err) {
-        console.log(err)
     }
-}
 
     function handleCheckout() {
         navigate("/checkout", { state: { item } });
     }
-    
+
     function handleBack() {
         navigate("/search");
     }
@@ -58,7 +58,6 @@ function ItemDetails() {
 
                 <div className={styles["details"]}>
                     <div className={styles["cover"]}>
-                        
                         <section className={styles['book-cover']}>
                             {item.CoverURL && (
                                 <img src={item.CoverURL} alt={item.Title} />
@@ -67,18 +66,18 @@ function ItemDetails() {
                     </div>
 
                     <div className={styles["right"]}>
-                        
                         <div className={styles["info-box"]}>
-                            <p>Title: {item.Title}</p>
-                            <p>Author: {item.Author}</p>
-                            <p>Description: {item.Description}</p>
-                            
-                            <p>Availability: {isAvailable ? "Available" : "Not available"}</p>
+                            <h2 className={styles["title"]}>{item.Title}</h2>
+                            <p className={styles["author"]}>by {item.Author}</p>
+
+                            <span className={isAvailable ? styles["badge-available"] : styles["badge-unavailable"]}>
+                                {isAvailable ? "Available" : "Not available"}
+                            </span>
+
+                            <p className={styles["description"]}>{item.Description}</p>
                         </div>
 
-                
                         <div className={styles["button-row"]}>
-                            
                             {isAvailable ? (
                                 <button className={styles["checkout-btn"]} onClick={handleCheckout}>
                                     Checkout
@@ -88,7 +87,7 @@ function ItemDetails() {
                                     Place Hold
                                 </button>
                             )}
-                            <button className={styles["checkout-btn"]} onClick={handleBack}>
+                            <button className={styles["back-btn"]} onClick={handleBack}>
                                 Back
                             </button>
                         </div>

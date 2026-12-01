@@ -3,20 +3,11 @@ import BorrowerNavbar from "./components/BorrowerNavbar.jsx";
 import styles from "./Checkout.module.css";
 import Footer from "./components/Footer.jsx";
 
-function getCover(item) {
-    if (String(item.cover_id).startsWith('/')) {
-        return item.cover_id;
-    } else {
-        return `https://covers.openlibrary.org/b/id/${item.cover_id}-M.jpg`;
-    }
-}
-
 function Checkout() {
 
     const navigate = useNavigate();
     const { state } = useLocation();
     const item = state?.item;
-
 
     const handleCancel = () => {
         navigate('/search');
@@ -43,7 +34,6 @@ function Checkout() {
         }
     }
 
-
     const LOAN_PERIODS = {
         "T-BOOK": 30,  // Books
         "T-ELEC": 14,  // Electronics
@@ -59,17 +49,18 @@ function Checkout() {
     const today = new Date();
     const dueDate = new Date(today.getTime() + loanPeriodDays * 24 * 60 * 60 * 1000);
 
-
     return (
         <div className={styles["page"]}>
             <BorrowerNavbar />
             <div className={styles["content"]}>
                 <div className={styles["details"]}>
-                    <img
-                        className={styles['cover']}
-                        src={getCover(item)}
-                        alt={item.Title}
-                    />
+                    <section className={styles['book-cover']}>
+                        {item.CoverURL ? (
+                            <img src={item.CoverURL} alt={`Cover of ${item.Title}`} />
+                        ) : (
+                            <div className={styles['cover-placeholder']}>Cover</div>
+                        )}
+                    </section>
                     <section className={styles["item-details"]}>
                         <p>{item.Title}</p>
                         <p>{item.Author}</p>
