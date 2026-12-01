@@ -1,32 +1,57 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import styles from './Librarian.module.css';
 import StatusBadge from './StatusBadge.jsx';
-import { borrowers as mockBorrowers, loans, getItem } from '../data/mockData.js';
+import { API_URL } from './api.js';
 
 function Borrowers() {
-  const [borrowerList, setBorrowerList] = useState(mockBorrowers);
+  const [borrowerList, setBorrowerList] = useState([]);
+  const [loans, setLoans] = useState([]);
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [message, setMessage] = useState('');
 
+  async function loadData() {
+    try {
+      const borrowersResponse = await fetch(`${API_URL}/borrowers`, { credentials: 'include' });
+      const loansResponse = await fetch(`${API_URL}/loans`, { credentials: 'include' });
+      if (borrowersResponse.ok && loansResponse.ok) {
+        setBorrowerList(await borrowersResponse.json());
+        setLoans(await loansResponse.json());
+      }
+    } catch (err) {
+      setMessage('Could not connect to the server.');
+    }
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
   const text = search.trim().toLowerCase();
   const shown = borrowerList.filter((b) =>
-    `${b.firstName} ${b.lastName}`.toLowerCase().includes(text) || b.cardNumber.includes(text)
+    `${b.FirstName} ${b.LastName}`.toLowerCase().includes(text) || b.CardNumber.includes(text)
   );
 
-  const selected = borrowerList.find((b) => b.borrowerId === selectedId);
-  const selectedLoans = loans.filter((l) => l.borrowerId === selectedId && l.status === 'Active');
+  const selected = borrowerList.find((b) => b.BorrowerID === selectedId);
+  const selectedLoans = loans.filter((l) => l.BorrowerID === selectedId && l.Status === 'Active');
 
-  function toggleBan(borrower) {
-    // Business rule: a ban can only be lifted once all fines are paid
-    if (borrower.isBanned && borrower.fineBalance > 0) {
-      setMessage(`${borrower.firstName} has $${borrower.fineBalance.toFixed(2)} in unpaid fines. Fines must be paid before lifting the ban.`);
-      return;
+  async function toggleBan(borrower) {
+    // The server checks the rule: a ban can only be lifted once all fines are paid
+    try {
+      const response = await fetch(`${API_URL}/borrowers/${borrower.BorrowerID}/ban`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ banned: !borrower.IsBanned }),
+      });
+      const data = await response.json();
+      setMessage(data.message);
+      if (response.ok) {
+        loadData();
+      }
+    } catch (err) {
+      setMessage('Could not connect to the server.');
     }
-    setBorrowerList(borrowerList.map((b) =>
-      b.borrowerId === borrower.borrowerId ? { ...b, isBanned: !b.isBanned } : b
-    ));
-    setMessage(`${borrower.firstName} ${borrower.lastName} was ${borrower.isBanned ? 'unbanned' : 'banned'}.`);
   }
 
   return (
@@ -59,16 +84,16 @@ function Borrowers() {
           </thead>
           <tbody>
             {shown.map((b) => (
-              <tr key={b.borrowerId}>
-                <td>{b.cardNumber}</td>
-                <td>{b.firstName} {b.lastName}</td>
-                <td>{b.email}</td>
-                <td>{b.phone}</td>
-                <td><StatusBadge status={b.isBanned ? 'Banned' : 'Active'} /></td>
+              <tr key={b.BorrowerID}>
+                <td>{b.CardNumber}</td>
+                <td>{b.FirstName} {b.LastName}</td>
+                <td>{b.Email}</td>
+                <td>{b.Phone}</td>
+                <td><StatusBadge status={b.IsBanned ? 'Banned' : 'Active'} /></td>
                 <td className={styles.actions}>
-                  <button type="button" className={styles.btnSmall} onClick={() => setSelectedId(b.borrowerId)}>View</button>
-                  <button type="button" className={b.isBanned ? styles.btnSmall : styles.btnDanger} onClick={() => toggleBan(b)}>
-                    {b.isBanned ? 'Lift Ban' : 'Ban'}
+                  <button type="button" className={styles.btnSmall} onClick={() => setSelectedId(b.BorrowerID)}>View</button>
+                  <button type="button" className={b.IsBanned ? styles.btnSmall : styles.btnDanger} onClick={() => toggleBan(b)}>
+                    {b.IsBanned ? 'Lift Ban' : 'Ban'}
                   </button>
                 </td>
               </tr>
@@ -83,12 +108,12 @@ function Borrowers() {
       {/* Details for the selected borrower */}
       {selected && (
         <div className={styles.card}>
-          <h2 className={styles.sectionTitle}>{selected.firstName} {selected.lastName}</h2>
+          <h2 className={styles.sectionTitle}>{selected.FirstName} {selected.LastName}</h2>
           <div className={styles.detailGrid}>
-            <p><strong>Card:</strong> {selected.cardNumber}</p>
-            <p><strong>Fine balance:</strong> ${selected.fineBalance.toFixed(2)}</p>
-            <p><strong>Violations:</strong> {selected.violationCount} / 5</p>
-            <p><strong>Blocked until:</strong> {selected.blockedUntil || 'Not blocked'}</p>
+            <p><strong>Card:</strong> {selected.CardNumber}</p>
+            <p><strong>Fine balance:</strong> ${selected.FineBalance.toFixed(2)}</p>
+            <p><strong>Violations:</strong> {selected.ViolationCount} / 5</p>
+            <p><strong>Blocked until:</strong> {selected.BlockedUntil || 'Not blocked'}</p>
           </div>
           <h3>Current Loans</h3>
           {selectedLoans.length === 0 ? (
@@ -96,7 +121,7 @@ function Borrowers() {
           ) : (
             <ul>
               {selectedLoans.map((l) => (
-                <li key={l.loanId}>{getItem(l.itemId).title} (due {l.dueDate})</li>
+                <li key={l.LoanID}>{l.Title} (due {l.DueDate})</li>
               ))}
             </ul>
           )}

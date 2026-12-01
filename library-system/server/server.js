@@ -6,6 +6,7 @@ const express = require("express");
 const cors = require("cors");
 const session = require("express-session");
 const borrowerRoutes = require("./borrowerRoutes");
+const librarianRoutes = require("./librarianRoutes");
 
 const app = express();
 const PORT = 3001;
@@ -35,6 +36,7 @@ app.use(
     })
 );
 
+app.use("/api/librarian", librarianRoutes);
 app.use("/api", borrowerRoutes);
 
 app.listen(PORT, () => {
