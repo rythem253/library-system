@@ -112,6 +112,25 @@ router.get("/hold", requireLogin, (req, res) => {
     }
 });
 
+router.post("/wishlist", requireLogin, (req, res) => {
+    try {
+        const { title, author } = req.body;
+
+        const holdDate = new Date().toISOString().slice(0, 10);
+
+        const row = db.prepare("SELECT COUNT(*) AS total FROM Wishlist").get();
+        const newId = "W" + (201 + row.total);
+
+        const addWishlist = db.prepare(
+            "Insert Into Wishlist(WishlistID, BorrowerID, Title, Author, RequestDate, Status) Values(?,?,?,?,?, 'Pending')"
+        ).run(newId, req.session.borrowerId, title, author, holdDate);
+
+        res.status(201).json({ WishlistID: newId });
+    } catch {
+        res.status(500).json({ message: "Item not found" });
+    }
+});
+
 // Search items by title
 router.get("/search", (req, res) => {
     try {
@@ -129,7 +148,7 @@ router.get("/search", (req, res) => {
         res.json(items);
     } catch (err) {
         console.error(err);
-        res.status(500).json({ message: "Server error" });
+        res.status(401).json({ message: "Item not found" });
     }
 });
 
@@ -175,6 +194,14 @@ router.post("/hold", requireLogin, (req, res) => {
 
         const holdId = "H" + Date.now();
         const holdDate = new Date().toISOString().slice(0, 10);
+
+        const existing = db.prepare(
+            "SELECT 1 FROM Hold WHERE BorrowerID = ? AND ItemID = ? AND Status = 'Active'"
+        ).get(req.session.borrowerId, itemId);
+
+        if (existing) {
+            return res.status(409).json({ message: "You already have a hold on this item." });
+        }
 
         db.prepare(`
             INSERT INTO Hold (HoldID, BorrowerID, ItemID, HoldDate, Status)

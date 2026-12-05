@@ -1,6 +1,7 @@
 .filter-container {
     display: flex;
     align-items: center;
+    margin: 20px 20px;
 }
 
 
@@ -14,6 +15,20 @@
     margin: 20px 20px;
 }
 
+.wishlist-section {
+    border-radius: 10px;
+    border-color: black;
+    background-color: #d9d4c5;
+    width: 500px;
+    margin: 40px;
+
+}
+
+.wishlist-section-inside {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+}
 
 .genre-select {
     font-size: medium;
@@ -32,7 +47,7 @@
     border: 0.1px solid black;
     width: 600px;
     height: 350px;
-    margin: 20px;
+    margin: 40px;
     background-color: white;
     border-radius: 10px;
     box-shadow: 0 6px 20px rgba(43, 51, 38, 0.15);
@@ -79,6 +94,7 @@
     color: #fff;
     cursor: pointer;
     margin: 20px;
+    width: 20%
 }
 
 .book-cover {
@@ -109,6 +125,9 @@
 .wish-input {
     padding: 10px;
     font-size: medium;
+    width: 50%;
+    border-radius: 10px;
+    border: solid 1px black;
 }
 
 .wishlist {
@@ -157,12 +176,6 @@
 
     .book-placement {
         grid-column: 1;
-    }
-
-    .wish-button {
-        width: 100%;
-        margin: 20px 0;
-        box-sizing: border-box;
     }
 
     .wish-input {

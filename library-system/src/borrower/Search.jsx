@@ -12,18 +12,22 @@ function Search() {
 
     const [type, setType] = useState('');
     const [author, setAuthor] = useState('');
+    const [newAuthor, setNewAuthor] = useState('');
+    const [newTitle, setNewTitle] = useState('');
     const [query, setQuery] = useState('');
     const [books, setBooks] = useState([]);
     const [authors, setAuthors] = useState([]);
-    
-const filteredBooks = books.filter((b) => {
-    const authorMatch = author === '' || b.Author === author;
+    const [addWishlist, setAddWishlist] = useState(false);
+    const [wishlistTitle, setWishlistTitle] = useState("");
 
-    const typeMatch = type === '' || 
-        b.Type?.toUpperCase() === type.toUpperCase();
+    const filteredBooks = books.filter((b) => {
+        const authorMatch = author === '' || b.Author === author;
 
-    return authorMatch && typeMatch;
-});
+        const typeMatch = type === '' ||
+            b.Type?.toUpperCase() === type.toUpperCase();
+
+        return authorMatch && typeMatch;
+    });
 
     // Display Books
     useEffect(() => {
@@ -65,10 +69,6 @@ const filteredBooks = books.filter((b) => {
         displayAuthors();
     }, []);
 
-    async function addWishlist() {
-
-    }
-
     //Uses search, no fetch because its actually just a normal way when clicking the button
     const searchBooks = async () => {
         try {
@@ -83,13 +83,40 @@ const filteredBooks = books.filter((b) => {
             if (response.ok) {
                 const result = await response.json();
                 setBooks(result);
-            } else {
-                addWishlist();
+
+                if (result.length === 0) {
+                    setAddWishlist(true);
+                    setNewTitle(query);
+                } else {
+                    setAddWishlist(false);
+                }
             }
         } catch (err) {
             console.error(err);
         }
     };
+
+    const addToWishlist = async () => {
+        try {
+            const response = await fetch("http://localhost:3001/api/wishlist",
+                {
+                    method: "POST",
+                    credentials: "include",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ title: newTitle, author: newAuthor }),
+                });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                navigate("/account");
+            } else {
+                console.log("Error");
+            }
+        } catch {
+            console.log("Something went wrong");
+        }
+    }
 
     return (
         <div>
@@ -147,12 +174,29 @@ const filteredBooks = books.filter((b) => {
                         </section>
                         <div className={styles['book-placement']}>
                             <p className={styles['book-title']}>{b.Title}</p>
-                            <p className={styles['book-description']}>by {b.Author}</p>          
+                            <p className={styles['book-description']}>by {b.Author}</p>
                             <p className={styles['book-description']}> {b.Description}</p>
                             <SelectButton onClick={() => navigate("/item-details", { state: { item: b } })} />
                         </div>
                     </section>
                 ))}
+            </div>
+
+            <div className={styles['wishlist-section']}>
+                {addWishlist && (
+                    <section className={styles['wishlist-section-inside']}>
+                        <h2>No result found for "{query}"</h2>
+                        <p> Add it to the wishlist ! We can always add new items on demand</p>
+
+                        <p>Title:</p>
+                        <input value={newTitle} className={styles['wish-input']} onChange={(e) => setNewTitle(e.target.value)} ></input>
+
+                        <p>Author:</p>
+                        <input value={newAuthor} className={styles['wish-input']} onChange={(e) => setNewAuthor(e.target.value)}></input>
+
+                        <button className={styles['wish-button']} onClick={addToWishlist}>Submit</button>
+                    </section>
+                )}
             </div>
             <Footer />
         </div>

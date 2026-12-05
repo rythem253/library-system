@@ -10,10 +10,6 @@ function Home() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
-    const handleView = () => {
-        alert("Ops, the book is not available at the library currently")
-    }
-
     useEffect(() => {
         const controller = new AbortController();
 
@@ -61,7 +57,6 @@ function Home() {
                             <div className={styles['book-info']}>
                                 <p className={styles['book-title']}>{book.title}</p>
                                 <p>{book.author_name?.join(", ")}</p>
-                                <button className={styles['select-button']} onClick={handleView}>Select</button>
                             </div>
                         </li>
                     ))}
