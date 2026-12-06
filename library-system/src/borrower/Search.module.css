@@ -1,27 +1,102 @@
 .filter-container {
     display: flex;
     align-items: center;
-    margin: 20px 20px;
+    flex-wrap: wrap;
+    gap: 12px;
+    width: fit-content;
+    margin: 40px;
+    padding: 14px 20px;
+    border: 2px solid #ddd5c3;
+    border-radius: 12px;
 }
 
-
 .search-bar {
-    margin: 20px 20px;
+    margin: 20px;
+    display: flex;
+    gap: 10px;
+}
+
+.search-bar input,
+.search-bar button {
+    height: 40px;
+    font-size: 14px;
+    border-radius: 8px;
+    box-sizing: border-box;
+}
+
+.search-bar input {
+    padding: 0 14px;
+    border: 1px solid #ddd5c3;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.search-bar input:focus {
+    outline: none;
+    border-color: #e9967a;
+    box-shadow: 0 0 0 3px rgba(233, 150, 122, 0.25);
+}
+
+.search-bar button {
+    padding: 0 20px;
+    border: none;
+    background-color: #e9967a;
+    cursor: pointer;
+}
+
+.search-bar button:hover {
+    background-color: #e08463;
 }
 
 .filter-lbl {
-    font-size: medium;
+    font-size: 14px;
     font-family: sans-serif;
-    margin: 20px 20px;
+    font-weight: 600;
+    color: #5c5646;
+    margin: 0;
 }
+
+.filter-lbl:first-child {
+    font-size: 15px;
+    color: #2b3326;
+    padding-right: 12px;
+    margin-right: 4px;
+    border-right: 1px solid #ddd5c3;
+}
+
+.genre-select {
+    font-size: 14px;
+    font-family: inherit;
+    color: #2b3326;
+    height: 40px;
+    min-width: 130px;
+    padding: 0 36px 0 12px;
+    margin-right: 8px;
+    background-color: #fff;
+    background-position: right 12px center;
+    border: 1px solid #ddd5c3;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.genre-select:hover {
+    border-color: #e9967a;
+}
+
+.genre-select:focus {
+    outline: none;
+    border-color: #e9967a;
+    box-shadow: 0 0 0 3px rgba(233, 150, 122, 0.25);
+}
+
+
+
 
 .wishlist-section {
     border-radius: 10px;
-    border-color: black;
-    background-color: #d9d4c5;
+    border: solid 1px rgb(96, 96, 95);
     width: 500px;
     margin: 40px;
-
+    box-shadow: 0 6px 20px rgba(43, 51, 38, 0.15);
 }
 
 .wishlist-section-inside {
@@ -30,16 +105,37 @@
     flex-direction: column;
 }
 
-.genre-select {
+.wish-button {
     font-size: medium;
-    font-family: inherit;
-    padding: 10px;
-    border: 1px solid #d9d4c5;
-    border-radius: 2px;
-    background-color: #fff;
-    width: 20%;
-    height: 8%;
+    height: 40px;
+    padding: 0 20px;
+    border: none;
+    border-radius: 5px;
+    background-color: #2b3326;
+    color: #fff;
+    cursor: pointer;
+    margin: 20px;
+    width: 20%
 }
+
+.wish-input {
+    padding: 10px;
+    font-size: medium;
+    width: 50%;
+    border-radius: 10px;
+    border: solid 1px black
+}
+
+.wishlist {
+    margin: 20px;
+}
+
+.wishlist p {
+    font-size: medium;
+    font-weight: bold;
+}
+
+
 
 .book-card {
     display: grid;
@@ -84,19 +180,6 @@
     border-radius: 12px;
 }
 
-.wish-button {
-    font-size: medium;
-    height: 40px;
-    padding: 0 20px;
-    border: none;
-    border-radius: 5px;
-    background-color: #2b3326;
-    color: #fff;
-    cursor: pointer;
-    margin: 20px;
-    width: 20%
-}
-
 .book-cover {
   width: 80%;
   aspect-ratio: 1 / 1;
@@ -122,40 +205,27 @@
   object-fit: cover;
 }
 
-.wish-input {
-    padding: 10px;
-    font-size: medium;
-    width: 50%;
-    border-radius: 10px;
-    border: solid 1px black;
-}
-
-.wishlist {
-    margin: 20px;
-}
-
-.wishlist p {
-    font-size: medium;
-    font-weight: bold;
-}
 
 
 @media (max-width: 600px) {
     .filter-container {
+        width: auto;
         flex-direction: column;
         align-items: stretch;
-        padding: 0 20px;
+        gap: 6px;
+        margin: 10px 20px;
     }
 
-    .filter-lbl {
-        display: block;
-        margin: 10px 0 5px 0;
+    .filter-lbl:first-child {
+        border-right: none;
+        padding-right: 0;
+        margin-right: 0;
     }
 
     .genre-select {
         width: 100%;
-        height: 40px;
-        box-sizing: border-box;
+        margin-right: 0;
+        margin-bottom: 8px;
     }
 
     .search-bar {
@@ -184,4 +254,3 @@
         margin: 0 20px;
     }
 }
-

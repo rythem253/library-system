@@ -12,23 +12,82 @@ function BorrowerAccount() {
     const [message, setMessage] = useState("");
     const [checkout, setCheckout] = useState([]);
     const [holds, setHolds] = useState([]);
+    const [wishlist, setWishlist] = useState([]);
+    const [fines, setFines] = useState([]);
+    const [fineTotal, setFineTotal] = useState(0);
     const navigate = useNavigate();
 
     const fetchHolds = async () => {
-    try {
-        const response = await fetch("http://localhost:3001/api/hold", {
-            method: "GET",
-            credentials: "include",
-        });
+        try {
+            const response = await fetch("http://localhost:3001/api/hold", {
+                method: "GET",
+                credentials: "include",
 
-        if (response.ok) {
-            const result = await response.json();
-            setHolds(result);
+            });
+
+            if (response.ok) {
+                const result = await response.json();
+                setHolds(result);
+            }
+        } catch (err) {
+            console.error(err);
         }
-    } catch (err) {
-        console.error(err);
-    }
-};
+    };
+
+    const fetchWishlist = async () => {
+        try {
+            const response = await fetch("http://localhost:3001/api/wishlist", {
+                method: "GET",
+                credentials: "include",
+            });
+
+            if (response.ok) {
+                const result = await response.json();
+                setWishlist(result);
+            }
+        } catch (err) {
+            console.error(err);
+        }
+    };
+
+    const fetchFines = async () => {
+        try {
+            const response = await fetch("http://localhost:3001/api/fines", {
+                method: "GET",
+                credentials: "include",
+            });
+
+            if (response.ok) {
+                const result = await response.json();
+                setFines(result.fines);
+                setFineTotal(result.total);
+            }
+        } catch (err) {
+            console.error(err);
+        }
+    };
+
+    const returnItem = async (itemId) => {
+        try {
+            const response = await fetch("http://localhost:3001/api/return", {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ itemId }),
+            });
+
+            if (response.ok) {
+                // remove it from the Checked Out list right away
+                setCheckout((prev) => prev.filter((b) => b.ItemID !== itemId));
+            } else {
+                const err = await response.json();
+                setMessage(err.message || "Could not return item.");
+            }
+        } catch (err) {
+            console.error(err);
+            setMessage("Could not reach the server.");
+        }
+    };
 
     useEffect(() => {
         const checkUsername = async () => {
@@ -42,6 +101,7 @@ function BorrowerAccount() {
                     const result = await response.json();
                     setData(result.name);
                     setCheckout(result.checkout);
+
                 } else {
                     setMessage("Could not reach the server.");
                 }
@@ -53,6 +113,8 @@ function BorrowerAccount() {
 
         checkUsername();
         fetchHolds();
+        fetchWishlist();
+        fetchFines();
     }, []);
 
 
@@ -85,7 +147,7 @@ function BorrowerAccount() {
                         <label className={styles['text-design']}>
                             {b?.Title} By {b?.Author}
                         </label>
-                        <button className={styles['button']}>
+                        <button className={styles['button']} onClick={() => returnItem(b.ItemID)}>
                             Mark as returned
                         </button >
                     </div>
@@ -105,12 +167,37 @@ function BorrowerAccount() {
 
             <section className={styles['user-info']}>
                 <h1 className={styles['text-design']}>Fines</h1>
-                <label className={styles['text-design']}>None</label>
+                {fines.length === 0 ? (
+                    <label className={styles['text-design']}>None</label>
+                ) : (
+                    <>
+                        <label className={styles['text-design']}>
+                            Amount owing: ${Number(fineTotal).toFixed(2)}
+                        </label>
+                        {fines.map((f) => (
+                            <div key={f.FineID}>
+                                <label className={styles['text-design']}>
+                                    ${Number(f.Amount).toFixed(2)} - {f.Reason} ({f.Status})
+                                </label>
+                            </div>
+                        ))}
+                    </>
+                )}
             </section>
 
             <section className={styles['user-info']}>
                 <h1 className={styles['text-design']}>Wishlist</h1>
-                <label className={styles['text-design']}>None</label>
+                {wishlist.length === 0 ? (
+                    <label className={styles['text-design']}>None</label>
+                ) : (
+                    wishlist.map((w) => (
+                        <div key={w.WishlistID}>
+                            <label className={styles['text-design']}>
+                                {w.Title} By {w.Author} ({w.Status})
+                            </label>
+                        </div>
+                    ))
+                )}
             </section>
 
             <Footer />

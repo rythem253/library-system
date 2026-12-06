@@ -5,7 +5,7 @@
 
 const express = require("express");
 const bcrypt = require("bcryptjs");
-const db = require("./db"); // better-sqlite3 connection (synchronous)
+const db = require("./db"); 
 
 const router = express.Router();
 
@@ -17,7 +17,7 @@ const LOAN_PERIODS = {
 };
 
 function formatDate(date) {
-    return date.toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+    return date.toLocaleDateString("en-CA");
 }
 
 function nextLoanId() {
@@ -86,6 +86,8 @@ router.get("/account", requireLogin, (req, res) => {
             `)
             .all(id);
 
+
+
         res.json({ name, checkout });
     } catch (err) {
         console.error(err);
@@ -93,15 +95,16 @@ router.get("/account", requireLogin, (req, res) => {
     }
 });
 
+//Get holds on account page
 router.get("/hold", requireLogin, (req, res) => {
     try {
         const holds = db
             .prepare(`
-                SELECT Item.Title, Item.Author, Item.CoverURL,
+                SELECT Item.Title, Item.Author, Item.CoverURL, Item.Status AS ItemStatus,
                        Hold.HoldID, Hold.ItemID, Hold.HoldDate, Hold.Status
                 FROM Hold
                 JOIN Item ON Hold.ItemID = Item.ItemID
-                WHERE Hold.BorrowerID = ?
+                WHERE Hold.BorrowerID = ? AND Hold.Status = 'Active'
             `)
             .all(req.session.borrowerId);
 
@@ -112,6 +115,65 @@ router.get("/hold", requireLogin, (req, res) => {
     }
 });
 
+//Adding a hold
+router.post("/hold", requireLogin, (req, res) => {
+    try {
+        const { itemId } = req.body;
+        const borrowerId = req.session.borrowerId;
+
+        if (!itemId) {
+            return res.status(400).json({ message: "Item ID is required." });
+        }
+
+        const item = db.prepare("SELECT Status FROM Item WHERE ItemID = ?").get(itemId);
+
+        if (!item) {
+            return res.status(404).json({ message: "Item not found." });
+        }
+
+        if (item.Status === "Available") {
+            return res.status(409).json({ message: "This item is available. You can check it out instead." });
+        }
+
+        if (item.Status !== "CheckedOut") {
+            return res.status(409).json({ message: "A hold can't be placed on this item." });
+        }
+
+        const hasLoan = db.prepare(
+            "SELECT 1 FROM Loan WHERE ItemID = ? AND BorrowerID = ? AND Status IN ('Active', 'Review')"
+        ).get(itemId, borrowerId);
+
+        if (hasLoan) {
+            return res.status(409).json({ message: "You already have this item checked out." });
+        }
+
+        const existing = db.prepare(
+            "SELECT BorrowerID FROM Hold WHERE ItemID = ? AND Status = 'Active'"
+        ).get(itemId);
+
+        if (existing) {
+            const message = existing.BorrowerID === borrowerId
+                ? "You already have a hold on this item."
+                : "Someone else already has a hold on this item.";
+            return res.status(409).json({ message });
+        }
+
+        const holdId = "H" + Date.now();
+        const holdDate = new Date().toISOString().slice(0, 10);
+
+        db.prepare(`
+            INSERT INTO Hold (HoldID, BorrowerID, ItemID, HoldDate, Status)
+            VALUES (?, ?, ?, ?, 'Active')
+        `).run(holdId, borrowerId, itemId, holdDate);
+
+        res.status(201).json({ message: "Hold placed.", holdId, holdDate });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Server error" });
+    }
+});
+
+//Add to wishlist
 router.post("/wishlist", requireLogin, (req, res) => {
     try {
         const { title, author } = req.body;
@@ -126,8 +188,9 @@ router.post("/wishlist", requireLogin, (req, res) => {
         ).run(newId, req.session.borrowerId, title, author, holdDate);
 
         res.status(201).json({ WishlistID: newId });
-    } catch {
-        res.status(500).json({ message: "Item not found" });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Could not add to wishlist" });
     }
 });
 
@@ -184,37 +247,8 @@ router.get("/authors", (req, res) => {
     }
 });
 
-router.post("/hold", requireLogin, (req, res) => {
-    try {
-        const { itemId } = req.body;
 
-        if (!itemId) {
-            return res.status(400).json({ message: "Item ID is required." });
-        }
-
-        const holdId = "H" + Date.now();
-        const holdDate = new Date().toISOString().slice(0, 10);
-
-        const existing = db.prepare(
-            "SELECT 1 FROM Hold WHERE BorrowerID = ? AND ItemID = ? AND Status = 'Active'"
-        ).get(req.session.borrowerId, itemId);
-
-        if (existing) {
-            return res.status(409).json({ message: "You already have a hold on this item." });
-        }
-
-        db.prepare(`
-            INSERT INTO Hold (HoldID, BorrowerID, ItemID, HoldDate, Status)
-            VALUES (?, ?, ?, ?, 'Active')
-        `).run(holdId, req.session.borrowerId, itemId, holdDate);
-
-        res.status(201).json({ message: "Hold placed.", holdId, holdDate });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({ message: "Server error" });
-    }
-});
-
+//Checking out items
 router.post("/checkout", requireLogin, (req, res) => {
     try {
         const { itemId } = req.body;
@@ -222,8 +256,7 @@ router.post("/checkout", requireLogin, (req, res) => {
         if (!itemId) {
             return res.status(400).json({ message: "Item ID is required." });
         }
-
-        const item = db.prepare("SELECT ItemTypeID FROM Item WHERE ItemID = ?").get(itemId);
+        const item = db.prepare("SELECT ItemTypeID, Status FROM Item WHERE ItemID = ?").get(itemId);
         if (!item) {
             return res.status(404).json({ message: "Item not found." });
         }
@@ -233,6 +266,14 @@ router.post("/checkout", requireLogin, (req, res) => {
         const dueDate = new Date(
             checkoutDate.getTime() + LOAN_PERIODS[item.ItemTypeID] * 24 * 60 * 60 * 1000
         );
+
+        const onLoan = db.prepare(
+            "SELECT 1 FROM Loan WHERE ItemID = ? AND ReturnDate IS NULL"
+        ).get(itemId);
+
+        if (onLoan) {
+            return res.status(409).json({ message: "This item is already checked out." });
+        }
 
         db.prepare(`
             INSERT INTO Loan (LoanID, BorrowerID, ItemID, CheckoutDate, DueDate, Status)
@@ -252,5 +293,83 @@ router.post("/checkout", requireLogin, (req, res) => {
     }
 })
 
+// Mark an item as returned (goes to 'Review' until staff confirm)
+router.post("/return", requireLogin, (req, res) => {
+    try {
+        const { itemId } = req.body;
+
+        if (!itemId) {
+            return res.status(400).json({ message: "Item ID is required." });
+        }
+
+        const result = db.prepare(`
+            UPDATE Loan
+            SET ReturnDate = ?, Status = 'Review'
+            WHERE ItemID = ?
+              AND BorrowerID = ?
+              AND ReturnDate IS NULL
+              AND Status = 'Active'
+        `).run(formatDate(new Date()), itemId, req.session.borrowerId);
+
+        if (result.changes === 0) {
+            return res.status(404).json({ message: "No active loan found for this item." });
+        }
+
+        res.json({ message: "Item marked as returned. Pending review.", itemId });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Server error" });
+    }
+});
+
+// Get the borrower's wishlist
+router.get("/wishlist", requireLogin, (req, res) => {
+    try {
+        const wishlist = db
+            .prepare(`
+                SELECT WishlistID, Title, Author, RequestDate, Status
+                FROM Wishlist
+                WHERE BorrowerID = ?
+            `)
+            .all(req.session.borrowerId);
+
+        res.json(wishlist);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Server error" });
+    }
+});
+
+// Get the borrower's fines
+router.get("/fines", requireLogin, (req, res) => {
+    try {
+        const fines = db
+            .prepare(`
+                SELECT FineID, LoanID, Amount, Reason, IssuedDate, Status
+                FROM Fine
+                WHERE BorrowerID = ?
+                ORDER BY IssuedDate DESC
+            `)
+            .all(req.session.borrowerId);
+
+        const total = db
+            .prepare(`
+                SELECT COALESCE(SUM(Amount), 0) AS total
+                FROM Fine
+                WHERE BorrowerID = ? AND Status = 'Unpaid'
+            `)
+            .get(req.session.borrowerId).total;
+
+        res.json({ fines, total });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Server error" });
+    }
+});
+
+//Destroy session when logout
+router.post("/logout", (req, res) => {
+    req.session.destroy(() => res.json({ message: "Logged out." }));
+});
 
 module.exports = router;

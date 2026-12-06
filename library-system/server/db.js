@@ -9,9 +9,6 @@ const db = new Database(path.join(__dirname, 'library.sqlite'));
 // SQLite ignores foreign keys unless this is turned on
 db.pragma('foreign_keys = ON');
 
-// SQLite ignores foreign keys unless this is turned on
-db.pragma('foreign_keys = ON');
-
 db.exec(`
   CREATE TABLE IF NOT EXISTS ItemType (
     ItemTypeID TEXT PRIMARY KEY,
@@ -188,6 +185,33 @@ if (count === 0) {
   seed();
   console.log('Database created with sample data.');
 }
+
+// ---------- Extra books (I1011-I1030) ----------
+// Runs on every start, but INSERT OR IGNORE skips any ItemID that already exists,
+// so it also works on a database that was created before these were added.
+db.exec(`
+  INSERT OR IGNORE INTO Item (ItemID, ItemTypeID, Title, Author, Description, ISBN, Price, Status) VALUES
+    ('I1011', 'T-BOOK', 'Harry Potter and the Sorcerer''s Stone', 'J.K. Rowling', 'A boy discovers he is a wizard and begins his first year at Hogwarts.', '9780590353427', 12.99, 'Available'),
+    ('I1012', 'T-BOOK', 'The Fellowship of the Ring', 'J.R.R. Tolkien', 'Frodo sets out from the Shire to destroy the One Ring.', '9780547928210', 14.99, 'Available'),
+    ('I1013', 'T-BOOK', 'The Catcher in the Rye', 'J.D. Salinger', 'A restless teenager wanders New York after leaving prep school.', '9780316769488', 11.99, 'Available'),
+    ('I1014', 'T-BOOK', 'Brave New World', 'Aldous Huxley', 'A futuristic society trades freedom for comfort and stability.', '9780060850524', 15.99, 'Available'),
+    ('I1015', 'T-BOOK', 'Fahrenheit 451', 'Ray Bradbury', 'In a future where books are burned, one fireman begins to question his job.', '9781451673319', 14.99, 'Available'),
+    ('I1016', 'T-BOOK', 'Lord of the Flies', 'William Golding', 'A group of boys stranded on an island descend into chaos.', '9780399501487', 13.99, 'Available'),
+    ('I1017', 'T-BOOK', 'Jane Eyre', 'Charlotte Bronte', 'An orphan becomes a governess and falls for her mysterious employer.', '9780141441146', 11.99, 'Available'),
+    ('I1018', 'T-BOOK', 'The Alchemist', 'Paulo Coelho', 'A shepherd travels toward Egypt in search of treasure and his destiny.', '9780062315007', 16.99, 'Available'),
+    ('I1019', 'T-BOOK', 'Animal Farm', 'George Orwell', 'Farm animals overthrow their owner, only for new tyrants to rise.', '9780451526342', 10.99, 'Available'),
+    ('I1020', 'T-BOOK', 'Of Mice and Men', 'John Steinbeck', 'Two migrant workers chase a dream of owning land during the Depression.', '9780140177398', 12.50, 'Available'),
+    ('I1021', 'T-BOOK', 'Frankenstein', 'Mary Shelley', 'A scientist creates a living being and faces the consequences.', '9780486282114', 9.99, 'Available'),
+    ('I1022', 'T-BOOK', 'The Hunger Games', 'Suzanne Collins', 'A teenager volunteers to fight in a televised battle to the death.', '9780439023528', 13.99, 'Available'),
+    ('I1023', 'T-BOOK', 'Ender''s Game', 'Orson Scott Card', 'A gifted child is trained in a military school to fight an alien threat.', '9780812550702', 14.99, 'Available'),
+    ('I1024', 'T-BOOK', 'The Road', 'Cormac McCarthy', 'A father and son travel through a bleak, ash-covered America.', '9780307387899', 17.99, 'Available'),
+    ('I1025', 'T-BOOK', 'Slaughterhouse-Five', 'Kurt Vonnegut', 'A soldier becomes unstuck in time after surviving the bombing of Dresden.', '9780385333849', 15.99, 'Available'),
+    ('I1026', 'T-BOOK', 'The Martian', 'Andy Weir', 'An astronaut stranded on Mars must find a way to survive.', '9780553418026', 16.99, 'Available'),
+    ('I1027', 'T-BOOK', 'Sapiens', 'Yuval Noah Harari', 'A sweeping history of how humans came to dominate the planet.', '9780062316110', 24.99, 'Available'),
+    ('I1028', 'T-BOOK', 'Little Women', 'Louisa May Alcott', 'Four sisters grow up in New England during the Civil War era.', '9780147514011', 11.99, 'Available'),
+    ('I1029', 'T-BOOK', 'The Giver', 'Lois Lowry', 'A boy in a seemingly perfect community learns the truth about its past.', '9780544336261', 12.99, 'Available'),
+    ('I1030', 'T-BOOK', 'Dracula', 'Bram Stoker', 'A solicitor travels to Transylvania and uncovers a deadly secret.', '9780486411095', 10.99, 'Available');
+`);
 
 // Share this connection: const db = require('./db');
 module.exports = db;
