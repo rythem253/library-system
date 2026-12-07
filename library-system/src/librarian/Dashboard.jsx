@@ -52,6 +52,10 @@ function Dashboard() {
           <span className={styles.statLabel}>Overdue Loans</span>
           <span className={styles.statValue}>{stats.overdue}</span>
         </div>
+        <div className={`${styles.statCard} ${styles.statWarning}`}>
+          <span className={styles.statLabel}>Pending Returns</span>
+          <span className={styles.statValue}>{stats.pendingReturns}</span>
+        </div>
         <div className={styles.statCard}>
           <span className={styles.statLabel}>Total Borrowers</span>
           <span className={styles.statValue}>{stats.totalBorrowers}</span>

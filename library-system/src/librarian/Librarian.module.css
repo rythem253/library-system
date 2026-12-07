@@ -326,7 +326,8 @@
 }
 
 .badgeDamaged,
-.badgePending {
+.badgePending,
+.badgeReview {
   background: #fff4dc;
   color: #8a5a00;
 }
@@ -521,6 +522,6 @@
   }
 
   .statGrid {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
   }
 }

@@ -16,7 +16,7 @@ function daysBetween(dateA, dateB) {
 function Loans() {
   const [loanList, setLoanList] = useState([]);
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('Active');
+  const [statusFilter, setStatusFilter] = useState('Open');
   const [returning, setReturning] = useState(null); // loan being processed
   const [damaged, setDamaged] = useState(false);
   const [message, setMessage] = useState('');
@@ -41,7 +41,11 @@ function Loans() {
   const text = search.trim().toLowerCase();
   const shownLoans = loanList.filter((loan) => {
     const matchesText = loan.BorrowerName.toLowerCase().includes(text);
-    const matchesStatus = statusFilter === 'All' || loan.Status === statusFilter;
+    let matchesStatus = statusFilter === 'All' || loan.Status === statusFilter;
+    // "Open" = still out (Active) or waiting for the librarian to check it (Review)
+    if (statusFilter === 'Open') {
+      matchesStatus = loan.Status === 'Active' || loan.Status === 'Review';
+    }
     return matchesText && matchesStatus;
   });
 
@@ -56,8 +60,13 @@ function Loans() {
     setError('');
   }
 
-  // Estimate shown before confirming (the server does the real calculation)
-  const daysLate = returning ? Math.max(0, daysBetween(returning.DueDate, today)) : 0;
+  // Estimate shown before confirming (the server does the real calculation).
+  // If the borrower already marked it returned, the late fee stops on that date.
+  let returnDay = today;
+  if (returning && returning.Status === 'Review' && returning.ReturnDate) {
+    returnDay = returning.ReturnDate;
+  }
+  const daysLate = returning ? Math.max(0, daysBetween(returning.DueDate, returnDay)) : 0;
   const lateFee = returning ? Math.min(daysLate * LATE_FEE_PER_DAY, returning.Price) : 0;
   let totalEstimate = lateFee;
   if (returning && damaged) {
@@ -100,6 +109,8 @@ function Loans() {
           onChange={(e) => setSearch(e.target.value)}
         />
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <option value="Open">Open Loans</option>
+          <option value="Review">Pending Review</option>
           <option value="Active">Active Loans</option>
           <option value="Returned">Returned</option>
           <option value="Lost">Lost</option>
@@ -137,6 +148,9 @@ function Loans() {
                   {loan.Status === 'Active' && (
                     <button type="button" className={styles.btnSmall} onClick={() => startReturn(loan)}>Process Return</button>
                   )}
+                  {loan.Status === 'Review' && (
+                    <button type="button" className={styles.btnPrimary} onClick={() => startReturn(loan)}>Review Return</button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -153,6 +167,9 @@ function Loans() {
           <h2 className={styles.sectionTitle}>Process Return: {returning.LoanID}</h2>
           <p><strong>Item:</strong> {returning.Title}</p>
           <p><strong>Borrower:</strong> {returning.BorrowerName}</p>
+          {returning.Status === 'Review' && (
+            <p><strong>Marked returned by borrower:</strong> {returning.ReturnDate}</p>
+          )}
           <p><strong>Days late:</strong> {daysLate}</p>
           <p><strong>Late fee:</strong> ${lateFee.toFixed(2)}</p>
 

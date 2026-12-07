@@ -211,6 +211,8 @@ router.get("/loans/overdue", requireLibrarian, (req, res) => {
 });
 
 // PUT /api/librarian/loans/:loanId/return
+// Works for loans that are still Active, or that the borrower marked as
+// returned (Status 'Review' - waiting for the librarian to check the item).
 // Body: { damaged: true/false }
 router.put("/loans/:loanId/return", requireLibrarian, (req, res) => {
     const loan = db.prepare(LOAN_SELECT + " WHERE Loan.LoanID = ?").get(req.params.loanId);
@@ -218,11 +220,15 @@ router.put("/loans/:loanId/return", requireLibrarian, (req, res) => {
     if (!loan) {
         return res.status(404).json({ message: "Loan not found." });
     }
-    if (loan.Status !== "Active") {
-        return res.status(400).json({ message: "This loan is not active." });
+    if (loan.Status !== "Active" && loan.Status !== "Review") {
+        return res.status(400).json({ message: "This loan is already closed." });
     }
 
-    const returnDate = today();
+    // If the borrower already marked it returned, use that date for the late fee
+    let returnDate = today();
+    if (loan.Status === "Review" && loan.ReturnDate) {
+        returnDate = loan.ReturnDate;
+    }
     const daysLate = Math.max(0, daysBetween(loan.DueDate, returnDate));
     const lateFee = Math.min(daysLate * LATE_FEE_PER_DAY, loan.Price);
     // Damaged: borrower pays the item price + $10
@@ -389,6 +395,7 @@ router.get("/dashboard", requireLibrarian, (req, res) => {
     const activeLoans = db.prepare("SELECT COUNT(*) AS n FROM Loan WHERE Status = 'Active'").get().n;
     const totalBorrowers = db.prepare("SELECT COUNT(*) AS n FROM Borrower").get().n;
     const overdue = db.prepare("SELECT COUNT(*) AS n FROM Loan WHERE Status = 'Active' AND DueDate < ?").get(today()).n;
+    const pendingReturns = db.prepare("SELECT COUNT(*) AS n FROM Loan WHERE Status = 'Review'").get().n;
     // Add up all unpaid fines in JavaScript
     const unpaidRows = db.prepare("SELECT Amount FROM Fine WHERE Status = 'Unpaid'").all();
     let unpaidFines = 0;
@@ -398,7 +405,7 @@ router.get("/dashboard", requireLibrarian, (req, res) => {
     unpaidFines = Number(unpaidFines.toFixed(2));
     const pendingRequests = db.prepare("SELECT COUNT(*) AS n FROM Wishlist WHERE Status = 'Pending'").get().n;
 
-    res.json({ totalItems, activeLoans, overdue, totalBorrowers, unpaidFines, pendingRequests });
+    res.json({ totalItems, activeLoans, overdue, pendingReturns, totalBorrowers, unpaidFines, pendingRequests });
 });
 
 module.exports = router;
