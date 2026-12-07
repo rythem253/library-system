@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import BorrowerNavbar from "./components/BorrowerNavbar.jsx";
 import styles from "./Checkout.module.css";
+import { useState } from "react";
 import Footer from "./components/Footer.jsx";
 
 function Checkout() {
@@ -8,6 +9,7 @@ function Checkout() {
     const navigate = useNavigate();
     const { state } = useLocation();
     const item = state?.item;
+    const [popup, setPopup] = useState("");
 
     const handleCancel = () => {
         navigate('/search');
@@ -23,14 +25,14 @@ function Checkout() {
             });
 
             const data = await response.json();
-
             if (response.ok) {
                 navigate("/account");
             } else {
-                console.log("error");
+                setPopup(data.message || "Could not check out this item.");
             }
         } catch (err) {
             console.log(err);
+            setPopup("Could not reach the server.");
         }
     }
 
@@ -73,6 +75,15 @@ function Checkout() {
                     <div className={styles["late-fee"]}>Late returns are subject to a fee</div>
                 </div>
             </div>
+
+            {popup && (
+                <div className={styles["popup-overlay"]} onClick={() => setPopup("")}>
+                    <div className={styles["popup"]} onClick={(e) => e.stopPropagation()}>
+                        <p>{popup}</p>
+                        <button className={styles["button"]} onClick={() => setPopup("")}>OK</button>
+                    </div>
+                </div>
+            )}
             <Footer />
         </div>
     );

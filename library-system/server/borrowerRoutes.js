@@ -14,7 +14,10 @@ const LOAN_PERIODS = {
     "T-ELEC": 14,
     "T-ART": 7,
     "T-RES": 7
+    
 };
+
+const MAX_LOANS = 3;
 
 function formatDate(date) {
     return date.toLocaleDateString("en-CA");
@@ -252,46 +255,58 @@ router.get("/authors", (req, res) => {
 router.post("/checkout", requireLogin, (req, res) => {
     try {
         const { itemId } = req.body;
+        const borrowerId = req.session.borrowerId;
 
         if (!itemId) {
             return res.status(400).json({ message: "Item ID is required." });
         }
-        const item = db.prepare("SELECT ItemTypeID, Status FROM Item WHERE ItemID = ?").get(itemId);
+
+        const item = db
+            .prepare("SELECT ItemTypeID, Status FROM Item WHERE ItemID = ?")
+            .get(itemId);
+
         if (!item) {
             return res.status(404).json({ message: "Item not found." });
         }
 
-        const loanId = nextLoanId();
+        if (item.Status !== "Available") {
+            return res.status(409).json({ message: "This item is not available. You can place a hold instead." });
+        }
+
+        // Max 3 items checked out at once
+        const { total } = db
+            .prepare("SELECT COUNT(*) AS total FROM Loan WHERE BorrowerID = ? AND Status = 'Active'")
+            .get(borrowerId);
+
+        if (total >= MAX_LOANS) {
+            return res.status(409).json({
+                code: "LIMIT_REACHED",
+                message: `You can only have ${MAX_LOANS} items checked out at once. Return an item to borrow another.`
+            });
+        }
+
         const checkoutDate = new Date();
         const dueDate = new Date(
             checkoutDate.getTime() + LOAN_PERIODS[item.ItemTypeID] * 24 * 60 * 60 * 1000
         );
 
-        const onLoan = db.prepare(
-            "SELECT 1 FROM Loan WHERE ItemID = ? AND ReturnDate IS NULL"
-        ).get(itemId);
+        const doCheckout = db.transaction(() => {
+            db.prepare(`
+                INSERT INTO Loan (LoanID, BorrowerID, ItemID, CheckoutDate, DueDate, Status)
+                VALUES (?, ?, ?, ?, ?, 'Active')
+            `).run(nextLoanId(), borrowerId, itemId, formatDate(checkoutDate), formatDate(dueDate));
 
-        if (onLoan) {
-            return res.status(409).json({ message: "This item is already checked out." });
-        }
+            db.prepare("UPDATE Item SET Status = 'CheckedOut' WHERE ItemID = ?").run(itemId);
+        });
 
-        db.prepare(`
-            INSERT INTO Loan (LoanID, BorrowerID, ItemID, CheckoutDate, DueDate, Status)
-            VALUES (?, ?, ?, ?, ?, 'Active')
-        `).run(
-            loanId,
-            req.session.borrowerId,
-            itemId,
-            formatDate(checkoutDate),
-            formatDate(dueDate)
-        );
+        doCheckout();
 
-        res.status(201).json({ message: "Hold placed.", itemId, dueDate: formatDate(dueDate) });
+        res.status(201).json({ message: "Item checked out.", itemId, dueDate: formatDate(dueDate) });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: "Server error" });
     }
-})
+});
 
 // Mark an item as returned (goes to 'Review' until staff confirm)
 router.post("/return", requireLogin, (req, res) => {
