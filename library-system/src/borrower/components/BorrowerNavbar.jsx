@@ -6,8 +6,15 @@ function BorrowerNavbar() {
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
 
-    const handleLogout = () => {
-        // clear login state here (e.g. set isLoggedIn to false, remove stored token)
+    const handleLogout = async () => {
+        try {
+            await fetch("http://localhost:3001/api/logout", {
+                method: "POST",
+                credentials: "include",
+            });
+        } catch (err) {
+            console.error(err);
+        }
         setMenuOpen(false);
         navigate('/login');
     };

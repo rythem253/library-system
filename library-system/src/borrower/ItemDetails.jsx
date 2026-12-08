@@ -1,9 +1,13 @@
 import { useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
 import BorrowerNavbar from "./components/BorrowerNavbar.jsx";
 import styles from "./ItemDetails.module.css";
 import Footer from "./components/Footer.jsx";
 
 function ItemDetails() {
+
+    const [error, setError] = useState("");
+
     const { state } = useLocation();
     const navigate = useNavigate();
     const item = state?.item; //Got all the item details from search through state
@@ -24,10 +28,11 @@ function ItemDetails() {
             if (response.ok) {
                 navigate("/account");
             } else {
-                console.log("placeholder");
+                setError(data.message || "Could not place hold.");
             }
         } catch (err) {
             console.log(err);
+            setError("Could not reach the server.");
         }
     }
 
@@ -77,6 +82,7 @@ function ItemDetails() {
                             <p className={styles["description"]}>{item.Description}</p>
                         </div>
 
+                        {error && <p>{error}</p>}
                         <div className={styles["button-row"]}>
                             {isAvailable ? (
                                 <button className={styles["checkout-btn"]} onClick={handleCheckout}>

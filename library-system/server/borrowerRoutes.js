@@ -5,7 +5,7 @@
 
 const express = require("express");
 const bcrypt = require("bcryptjs");
-const db = require("./db"); 
+const db = require("./db");
 
 const router = express.Router();
 
@@ -14,7 +14,7 @@ const LOAN_PERIODS = {
     "T-ELEC": 14,
     "T-ART": 7,
     "T-RES": 7
-    
+
 };
 
 const MAX_LOANS = 3;
@@ -143,7 +143,7 @@ router.post("/hold", requireLogin, (req, res) => {
         }
 
         const hasLoan = db.prepare(
-            "SELECT 1 FROM Loan WHERE ItemID = ? AND BorrowerID = ? AND Status IN ('Active', 'Review')"
+            "SELECT 1 FROM Loan WHERE ItemID = ? AND BorrowerID = ? AND Status = 'Active'"
         ).get(itemId, borrowerId);
 
         if (hasLoan) {
@@ -164,6 +164,7 @@ router.post("/hold", requireLogin, (req, res) => {
         const holdId = "H" + Date.now();
         const holdDate = new Date().toISOString().slice(0, 10);
 
+
         db.prepare(`
             INSERT INTO Hold (HoldID, BorrowerID, ItemID, HoldDate, Status)
             VALUES (?, ?, ?, ?, 'Active')
@@ -181,14 +182,20 @@ router.post("/wishlist", requireLogin, (req, res) => {
     try {
         const { title, author } = req.body;
 
+        if (!title?.trim() || !author?.trim()) {
+            return res.status(400).json({ message: "Title and author are required." });
+        }
+
         const holdDate = new Date().toISOString().slice(0, 10);
 
-        const row = db.prepare("SELECT COUNT(*) AS total FROM Wishlist").get();
-        const newId = "W" + (201 + row.total);
+        const row = db.prepare(
+            "SELECT MAX(CAST(SUBSTR(WishlistID, 2) AS INTEGER)) AS maxNum FROM Wishlist"
+        ).get();
+        const newId = "W" + ((row.maxNum || 200) + 1);
 
-        const addWishlist = db.prepare(
+        db.prepare(
             "Insert Into Wishlist(WishlistID, BorrowerID, Title, Author, RequestDate, Status) Values(?,?,?,?,?, 'Pending')"
-        ).run(newId, req.session.borrowerId, title, author, holdDate);
+        ).run(newId, req.session.borrowerId, title.trim(), author.trim(), holdDate);
 
         res.status(201).json({ WishlistID: newId });
     } catch (err) {
@@ -214,7 +221,7 @@ router.get("/search", (req, res) => {
         res.json(items);
     } catch (err) {
         console.error(err);
-        res.status(401).json({ message: "Item not found" });
+        res.status(500).json({ message: "Server error" });
     }
 });
 
@@ -271,6 +278,10 @@ router.post("/checkout", requireLogin, (req, res) => {
 
         if (item.Status !== "Available") {
             return res.status(409).json({ message: "This item is not available. You can place a hold instead." });
+        }
+
+        if (!LOAN_PERIODS[item.ItemTypeID]) {
+            return res.status(500).json({ message: "This item type has no loan period set." });
         }
 
         // Max 3 items checked out at once

@@ -103,7 +103,12 @@ function BorrowerAccount() {
                     setCheckout(result.checkout);
 
                 } else {
-                    setMessage("Could not reach the server.");
+                    if (response.status === 401) {
+                        navigate("/login");
+                        return;
+                    }
+                    const err = await response.json().catch(() => ({}));
+                    setMessage(err.message || "Could not load account.");
                 }
             } catch (err) {
                 console.error(err);
@@ -122,6 +127,7 @@ function BorrowerAccount() {
         <div>
             <div>
                 <BorrowerNavbar />
+                {message && <p className={styles['text-design']}>{message}</p>}
             </div>
 
             <section className={styles['user-info']}>

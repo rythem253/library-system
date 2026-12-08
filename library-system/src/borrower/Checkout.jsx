@@ -47,6 +47,16 @@ function Checkout() {
         return LOAN_PERIODS[item.ItemTypeID];
     }
 
+    if (!item) {
+    return (
+        <div>
+            <BorrowerNavbar />
+            <p>No item selected.</p>
+            <button onClick={handleCancel}>Back to search</button>
+        </div>
+    );
+}
+
     const loanPeriodDays = getLoanPeriod(item);
     const today = new Date();
     const dueDate = new Date(today.getTime() + loanPeriodDays * 24 * 60 * 60 * 1000);

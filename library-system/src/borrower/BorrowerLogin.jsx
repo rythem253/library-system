@@ -28,7 +28,7 @@ function BorrowerLogin() {
       if (response.ok) {
         navigate("/home");
       } else {
-        setMessage(data.message);
+        setMessage(data.message || "Login failed.");
       }
     } catch (err) {
       console.error(err);
