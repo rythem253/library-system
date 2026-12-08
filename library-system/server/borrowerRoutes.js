@@ -34,6 +34,38 @@ function findUser(cardNumber) {
     return db.prepare("SELECT * FROM Borrower WHERE CardNumber = ?").get(cardNumber);
 }
 
+// Returns a message if the borrower may not borrow, or null if they can.
+function borrowBlockReason(borrowerId) {
+    const borrower = db
+        .prepare("SELECT IsBanned, BlockedUntil FROM Borrower WHERE BorrowerID = ?")
+        .get(borrowerId);
+
+    if (!borrower) {
+        return "Borrower not found.";
+    }
+
+    // Rule: banned borrowers cannot borrow
+    if (borrower.IsBanned) {
+        return "Your account is banned. Please contact a librarian.";
+    }
+
+    // Rule: blocked after a late return (dates are "YYYY-MM-DD", so text comparison works)
+    if (borrower.BlockedUntil && borrower.BlockedUntil > formatDate(new Date())) {
+        return `You cannot borrow until ${borrower.BlockedUntil} because of a late return.`;
+    }
+
+    // Rule: unpaid fines block borrowing
+    const unpaid = db
+        .prepare("SELECT COALESCE(SUM(Amount), 0) AS total FROM Fine WHERE BorrowerID = ? AND Status = 'Unpaid'")
+        .get(borrowerId).total;
+
+    if (unpaid > 0) {
+        return `You have $${unpaid.toFixed(2)} in unpaid fines. Please pay them before borrowing.`;
+    }
+
+    return null;
+}
+
 function requireLogin(req, res, next) {
     if (!req.session.borrowerId) {
         return res.status(401).json({ message: "Not logged in." });
@@ -126,6 +158,11 @@ router.post("/hold", requireLogin, (req, res) => {
 
         if (!itemId) {
             return res.status(400).json({ message: "Item ID is required." });
+        }
+
+        const borrower = db.prepare("SELECT IsBanned FROM Borrower WHERE BorrowerID = ?").get(borrowerId);
+        if (borrower?.IsBanned) {
+            return res.status(403).json({ message: "Your account is banned. Please contact a librarian." });
         }
 
         const item = db.prepare("SELECT Status FROM Item WHERE ItemID = ?").get(itemId);
@@ -268,6 +305,11 @@ router.post("/checkout", requireLogin, (req, res) => {
             return res.status(400).json({ message: "Item ID is required." });
         }
 
+        const blockReason = borrowBlockReason(borrowerId);
+        if (blockReason) {
+            return res.status(403).json({ message: blockReason });
+        }
+
         const item = db
             .prepare("SELECT ItemTypeID, Status FROM Item WHERE ItemID = ?")
             .get(itemId);
@@ -313,6 +355,30 @@ router.post("/checkout", requireLogin, (req, res) => {
         doCheckout();
 
         res.status(201).json({ message: "Item checked out.", itemId, dueDate: formatDate(dueDate) });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Server error" });
+    }
+});
+
+router.post("/hold/cancel", requireLogin, (req, res) => {
+    try {
+        const { holdId } = req.body;
+
+        if (!holdId) {
+            return res.status(400).json({ message: "Hold ID is required." });
+        }
+
+        const result = db.prepare(`
+            UPDATE Hold SET Status = 'Cancelled'
+            WHERE HoldID = ? AND BorrowerID = ? AND Status = 'Active'
+        `).run(holdId, req.session.borrowerId);
+
+        if (result.changes === 0) {
+            return res.status(404).json({ message: "No active hold found." });
+        }
+
+        res.json({ message: "Hold cancelled.", holdId });
     } catch (err) {
         console.error(err);
         res.status(500).json({ message: "Server error" });

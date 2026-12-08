@@ -122,7 +122,26 @@ function BorrowerAccount() {
         fetchFines();
     }, []);
 
+    const cancelHold = async (holdId) => {
+        try {
+            const response = await fetch("http://localhost:3001/api/hold/cancel", {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ holdId }),
+            });
 
+            if (response.ok) {
+                setHolds((prev) => prev.filter((h) => h.HoldID !== holdId));
+            } else {
+                const err = await response.json().catch(() => ({}));
+                setMessage(err.message || "Could not cancel hold.");
+            }
+        } catch (err) {
+            console.error(err);
+            setMessage("Could not reach the server.");
+        }
+    };
     return (
         <div>
             <div>
@@ -162,11 +181,15 @@ function BorrowerAccount() {
 
             <section className={styles['user-info']}>
                 <h1 className={styles['text-design']}>Holds</h1>
+
                 {holds.map((a) => (
                     <div key={a.HoldID}>
                         <label className={styles['text-design']}>
                             {a?.Title} By   {a?.Author}
                         </label>
+                        <button className={styles['button']} onClick={() => cancelHold(a.HoldID)}>
+                            Cancel Hold
+                        </button>
                     </div>
                 ))}
             </section>

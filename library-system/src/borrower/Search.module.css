@@ -55,14 +55,13 @@
     margin: 0;
 }
 
-.filter-lbl:first-child {
+.filter-title {
     font-size: 15px;
     color: #2b3326;
     padding-right: 12px;
     margin-right: 4px;
     border-right: 1px solid #ddd5c3;
 }
-
 .genre-select {
     font-size: 14px;
     font-family: inherit;
@@ -181,28 +180,28 @@
 }
 
 .book-cover {
-  width: 80%;
-  aspect-ratio: 1 / 1;
-  background-color: #EFEBE0;
-  border: 2px solid #C9C2B0;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+    width: 80%;
+    aspect-ratio: 1 / 1;
+    background-color: #EFEBE0;
+    border: 2px solid #C9C2B0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
 }
 
 .book-cover:empty::before {
-  content: "Cover";
-  font-family: sans-serif;
-  font-size: 1.2rem;
-  color: #8A8472;
+    content: "Cover";
+    font-family: sans-serif;
+    font-size: 1.2rem;
+    color: #8A8472;
 }
 
 .book-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 
@@ -216,7 +215,7 @@
         margin: 10px 20px;
     }
 
-    .filter-lbl:first-child {
+    .filter-title {
         border-right: none;
         padding-right: 0;
         margin-right: 0;
@@ -230,6 +229,35 @@
 
     .search-bar {
         margin: 10px 20px;
+        width: auto;
+        gap: 8px;
+    }
+
+    .search-bar > div,
+    .search-bar > form {
+        display: flex;
+        flex: 1;
+        gap: 8px;
+        min-width: 0;
+        width: auto !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .search-bar input {
+        flex: 1 1 0;
+        min-width: 0;
+        width: 100% !important;
+    }
+
+    .search-bar button {
+        flex: 0 0 auto;
+        padding: 0 16px;
+    }
+
+    .wishlist-section {
+        width: auto;
+        margin: 20px;
     }
 
     .book-card {
