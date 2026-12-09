@@ -56,9 +56,9 @@ Test logins:
 Use these accounts to try the app.
 Librarian:
 - Username: librarian
-- Password: library123
+  Password: library123
 Borrower:
 - Card number: 1000001
-- Password: borrower123
+  Password: borrower123
 
 We hope this app makes managing and borrowing library items simple and easy.
