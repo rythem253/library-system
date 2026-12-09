@@ -38,7 +38,7 @@ function Borrowers() {
   async function toggleBan(borrower) {
     // The server checks the rule: a ban can only be lifted once all fines are paid
     try {
-      const response = await fetch(`${API_URL}/borrowers/${borrower.BorrowerID}/ban`, {
+      const response = await fetch(`${API_URL}/borrowers/${borrower.BorrowerID}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

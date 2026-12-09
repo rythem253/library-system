@@ -197,8 +197,8 @@ router.get("/loans", requireLibrarian, (req, res) => {
     res.json(db.prepare(LOAN_SELECT + " ORDER BY Loan.CheckoutDate DESC").all());
 });
 
-// GET /api/librarian/loans/overdue
-router.get("/loans/overdue", requireLibrarian, (req, res) => {
+// GET /api/librarian/overdue
+router.get("/overdue", requireLibrarian, (req, res) => {
     const loans = db.prepare(LOAN_SELECT + " WHERE Loan.Status = 'Active' AND Loan.DueDate < ? ORDER BY Loan.DueDate").all(today());
 
     // Add days late and the estimated fee ($0.50/day, capped at the item price)
@@ -210,11 +210,11 @@ router.get("/loans/overdue", requireLibrarian, (req, res) => {
     res.json(result);
 });
 
-// PUT /api/librarian/loans/:loanId/return
+// PUT /api/librarian/loans/:loanId  (confirm a return)
 // Works for loans that are still Active, or that the borrower marked as
 // returned (Status 'Review' - waiting for the librarian to check the item).
 // Body: { damaged: true/false }
-router.put("/loans/:loanId/return", requireLibrarian, (req, res) => {
+router.put("/loans/:loanId", requireLibrarian, (req, res) => {
     const loan = db.prepare(LOAN_SELECT + " WHERE Loan.LoanID = ?").get(req.params.loanId);
 
     if (!loan) {
@@ -275,9 +275,9 @@ router.get("/borrowers", requireLibrarian, (req, res) => {
     res.json(borrowers);
 });
 
-// PUT /api/librarian/borrowers/:borrowerId/ban
+// PUT /api/librarian/borrowers/:borrowerId  (ban or lift ban)
 // Body: { banned: true/false }
-router.put("/borrowers/:borrowerId/ban", requireLibrarian, (req, res) => {
+router.put("/borrowers/:borrowerId", requireLibrarian, (req, res) => {
     const borrower = db.prepare("SELECT * FROM Borrower WHERE BorrowerID = ?").get(req.params.borrowerId);
     if (!borrower) {
         return res.status(404).json({ message: "Borrower not found." });

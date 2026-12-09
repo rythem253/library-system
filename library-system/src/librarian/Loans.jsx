@@ -75,7 +75,7 @@ function Loans() {
 
   async function confirmReturn() {
     try {
-      const response = await fetch(`${API_URL}/loans/${returning.LoanID}/return`, {
+      const response = await fetch(`${API_URL}/loans/${returning.LoanID}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

@@ -11,7 +11,7 @@ function OverdueLoans() {
     async function loadOverdue() {
       try {
         // The server sorts them most overdue first
-        const response = await fetch(`${API_URL}/loans/overdue`, { credentials: 'include' });
+        const response = await fetch(`${API_URL}/overdue`, { credentials: 'include' });
         if (response.ok) {
           setOverdue(await response.json());
         }
